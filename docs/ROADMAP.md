@@ -30,3 +30,10 @@ R0.3 is the preserved baseline, not an acceptance-tested release. The following 
 - Implemented intake options and supported CSV connection, pending physical device/camera and external metadata integration tests.
 - Logo placeholder only until supplied image arrives.
 - Repository and production custom domain still pending.
+
+## R0.5 review update
+- User-supplied illustration as logo; original book-heart app icons; manifest, service worker and install instructions implemented.
+- Physical Android, iOS/iPadOS and desktop installation still requires acceptance tests.
+- Proposed Firebase Auth + Firestore for shared library and private partner messages. See SYNC.md.
+- Personal dedication and surprises belong in the private relationship area. A playful invitation must preserve a genuine decline or dismiss action.
+- QA checklist tracks current versus planned features. Do not mark untested cases as passing.

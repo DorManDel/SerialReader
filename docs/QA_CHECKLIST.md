@@ -1,0 +1,45 @@
+# QA checklist R0.5
+
+Results are not yet verified; planned entries require implementation.
+
+| ID | Priority | Area | Test | Expected | Availability |
+|---|---|---|---|---|---|
+| SR-01 | P0 | Library | Create a book manually | A new book appears with title, author, genre and status. | Ready |
+| SR-02 | P0 | Library | Edit existing book | Changes persist after refresh and reopen. | Ready |
+| SR-03 | P0 | Library | Delete a test book | Confirmation appears; other books are unaffected. | Ready |
+| SR-04 | P0 | Library | Change reading status | All four statuses and relevant views update correctly. | Ready |
+| SR-05 | P0 | Library | Rating, favorite and notes | Values save and are retained after reload. | Ready |
+| SR-06 | P0 | Library | Reading dates and pages | Invalid dates/pages rejected; completed books update statistics. | Ready |
+| SR-07 | P0 | Search | Search with rapid typing | Results update after debounce; case and accents work. | Ready |
+| SR-08 | P1 | Search | Sort by title, author, rating and custom | All options preserve correct book list. | Ready |
+| SR-09 | P1 | Search | Drag to reorder on desktop | Custom order is persisted after restart. | Ready |
+| SR-10 | P1 | Search | Move books on touch devices | Move controls reorder without requiring desktop drag. | Ready |
+| SR-11 | P0 | Intake | ISBN barcode with camera | On supported HTTPS browser, valid ISBN detected, metadata preview shown. | Ready |
+| SR-12 | P0 | Intake | Barcode photo | Barcode image may detect ISBN; unsupported devices offer manual input. | Ready |
+| SR-13 | P0 | Intake | Cover photo | Local image remains attached after saving, no OCR claim. | Ready |
+| SR-14 | P0 | Intake | Open Library / Google Books URL | Supported URL resolves metadata or shows explicit manual fallback. | Ready |
+| SR-15 | P0 | Intake | Invalid ISBN / blocked network | Clear error, no corrupt record or lost data. | Ready |
+| SR-16 | P1 | Views | Gallery, shelf, list and timeline | All show same records and filters. | Ready |
+| SR-17 | P1 | Views | Calendar and statistics | Start/finish date events and totals reflect completed books. | Ready |
+| SR-18 | P1 | Appearance | Save and select custom theme | Theme persists after refresh; reduced motion is respected. | Ready |
+| SR-19 | P0 | Storage | Export JSON | Download contains book records, themes and settings; no external upload. | Ready |
+| SR-20 | P0 | Storage | Import CSV and verify duplicate handling | Import preview; current records preserved; duplicates skipped. | Ready |
+| SR-21 | P0 | Storage | Connect and write local CSV | Explicit confirmation, correct new rows; fallback on unsupported devices. | Ready |
+| SR-22 | P0 | Storage | Invalid CSV / URL or denied file permission | No overwrite; helpful error or fallback. | Ready |
+| SR-23 | P1 | Storage | Full snapshot restore | Restore all state, validate schema and retain pre-restore checkpoint. | Planned |
+| SR-24 | P0 | Install | Android Add to Home Screen | Correct book-heart icon, standalone launch, retained library. | Ready |
+| SR-25 | P0 | Install | iPhone / iPad Add to Home Screen | Correct icon and standalone launch; instructions available. | Ready |
+| SR-26 | P0 | Install | Desktop install | Chrome/Edge install or browser menu entry; reopen from app list. | Ready |
+| SR-27 | P0 | Install | Offline launch after online load | App shell opens; previously saved records visible; metadata lookup handles offline. | Ready |
+| SR-28 | P0 | Responsive | Phone 360–430px | No horizontal clipping; menu and dialogs usable. | Ready |
+| SR-29 | P0 | Responsive | Tablet 768–1024px | Layouts and controls comfortable with touch. | Ready |
+| SR-30 | P0 | Responsive | Desktop 1280px and wider | Readable layout; no clipped forms; keyboard focus visible. | Ready |
+| SR-31 | P0 | Security | Signed-out visitor cannot read cloud data | Rules deny unauthorized operations in all collections. | Planned |
+| SR-32 | P0 | Sync | Edit phone, verify desktop update | Same authenticated shared library; exactly one updated record. | Planned |
+| SR-33 | P0 | Sync | Offline edit, reconnect | Pending indicator, eventual confirmed sync, no silent loss. | Planned |
+| SR-34 | P0 | Sync | Concurrent edits and deletion | Document revision strategy and conflict behavior verified. | Planned |
+| SR-35 | P1 | Relationships | Private message delivery | Only intended recipient sees message; read/dismiss controls work. | Planned |
+| SR-36 | P1 | Relationships | Playful invitation | Animation respects reduced motion; real decline and dismiss remain available. | Planned |
+| SR-37 | P1 | Relationships | Partner role boundaries | Partner can send message but cannot edit books unless explicitly authorized. | Planned |
+| SR-38 | P1 | Feedback | Report bug from site | GitHub issue form opens with sanitized diagnostics and user submits. | Planned |
+| SR-39 | P1 | Library | Series and quote manager | Series order and book-linked quotes persist. | Planned |
