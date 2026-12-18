@@ -5,3 +5,9 @@ node_modules/
 .wrangler/
 backups/
 snapshots/
+
+node_modules/
+.firebase/
+.firebaserc
+firebase-debug.log*
+firestore-debug.log*
