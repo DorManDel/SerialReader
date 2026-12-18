@@ -1,0 +1,32 @@
+# Milestones
+R0.3 is the preserved baseline, not an acceptance-tested release. The following are planned, not implemented.
+## R0.4 - Launch and feedback (P0)
+- Verify phone/tablet/desktop, keyboard, focus, reduced motion and core CRUD/search.
+- GitHub repository; Cloudflare Pages Git integration; main production, PR preview.
+- Feedback dialog: bug/feature/idea, summary, description, optional sanitized diagnostics; prefilled GitHub issue, final user submit. No secret in client.
+- Remove annual/reward challenge components and avoid new challenges/timer features.
+- User-approved visual polish; inspect and reuse Dor's portfolio confetti only after locating source.
+## R0.5 - Local-first data durability (P0)
+- IndexedDB repository adapter; migrate localStorage safely, retaining old copy until verified.
+- Snapshot schema version, data validation, auto/manual checkpoints, preview/restore, pre-restore checkpoint, JSON export/import with safe rollback.
+- Storage status, last checkpoint, bounded developer logs; no fake cloud sync status.
+- Cover/metadata fallback, duplicate ISBN/edition checks, search and sorting tests.
+- Add optional browser persistence request and clear data warning.
+## R0.6 - Library improvements (P1)
+- Series manager, order and missing volumes.
+- Quote collection with book association and page.
+- ISBN scan using feature detection; manual entry and camera permission fallback.
+- Touch reorder with buttons as accessible alternative, book detail transitions, shelf animations.
+- Theme Studio: live preview, save/favorite, contrast warnings, dark and optional liquid-glass style.
+## R1.0 - Release gate
+- Verify add/edit/delete, status transitions, sorting, drag and touch, export/restore, migration, diagnostics and feedback.
+- Responsive 360/768/1280px; reduced motion, keyboard operation, no horizontal clipping; verify SSL and production URL.
+- PWA as optional follow-up; no server, login, reading timer or challenges for first release.
+- Automatic feedback endpoint only if user needs no GitHub login; use serverless secret, spam and rate limits.
+- Google Sheets backup/multi-device sync optional after actual need is proven.
+
+## R0.4 implementation update
+- Renamed UI and export names to SerialReader; retained legacy localStorage key for data migration.
+- Implemented intake options and supported CSV connection, pending physical device/camera and external metadata integration tests.
+- Logo placeholder only until supplied image arrives.
+- Repository and production custom domain still pending.

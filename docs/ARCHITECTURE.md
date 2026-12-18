@@ -1,0 +1,11 @@
+# Architecture decisions
+- Static HTML/CSS/JS, English UI, Cloudflare Pages, no dedicated server.
+- Git contains code and sample data only; never commit personal reading data or credentials.
+- Browser storage is per origin/device. IndexedDB stores books, series, quotes, themes, snapshots and settings. Data adapter isolates storage choice; version migrations are explicit.
+- Snapshot envelope: schemaVersion, appVersion, snapshotId, createdAt, reason, data (books, notes, quotes, series, favorites, manualOrder, themes, settings). Keep a bounded number of automatic snapshots; download JSON for off-device backup.
+- Restore validates input and shows counts before replacement; pre-restore backup; no silent data loss.
+- Feedback without backend: GitHub new issue link with encoded title/body; user signs in and submits; private repo requires granted access. Short diagnostic text only and optional consent. A separate public feedback repo if external participation is needed.
+- One-click automatic issue creation requires authenticated service or managed serverless function. Use scoped repo Issues write credential kept as encrypted server-side secret, validate payload, rate limit and anti-spam. Never put token in site JS.
+- Git workflow: main -> production, feature branch -> preview, PR review then merge. Avoid needless framework migration.
+- DNS: attach books.dormandel.com to Pages project then verify DNS + TLS. No change to existing portfolio.
+- Confetti: trigger exclusively on transition to Read, once per completion, respect prefers-reduced-motion; reuse verified portfolio effect, no repeated celebration on reload.

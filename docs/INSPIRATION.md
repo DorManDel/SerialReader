@@ -1,0 +1,12 @@
+# Inspiration and references
+- The Bookish Planner (https://thebookishplanner.com/) - visual reading journal, bookshelf, gallery, wishlist; functional inspiration only, original interface.
+- Hardcover (https://hardcover.app/) - lists, status, discovery and ratings.
+- StoryGraph (https://thestorygraph.com/) - understandable reading statistics and filters.
+- LibraryThing (https://www.librarything.com/) - cataloging and tags.
+- Apple Books - responsive cover gallery and reading-focused presentation.
+- Dor's portfolio (https://github.com/DorManDel/Dor-s-Profile-Site) - owned confetti and visual design reference. Exact source path not located yet; verify before reuse.
+- Cloudflare Pages: https://developers.cloudflare.com/pages/configuration/git-integration/
+- Custom domains: https://developers.cloudflare.com/pages/configuration/custom-domains/
+- GitHub issue URLs: https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue
+- GitHub issue API: https://docs.github.com/en/rest/issues/issues
+- Browser storage persistence: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
