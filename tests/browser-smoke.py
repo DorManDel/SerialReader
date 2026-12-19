@@ -17,7 +17,7 @@ with sync_playwright() as pw:
         # The deployed configuration itself is validated by the Node smoke test.
         ctx.route(url+'firebase-config.js',lambda r:r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG = null;'))
         page=ctx.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-        page.goto(url); page.locator('.add-btn').click(); page.locator('[data-sr=search]').click()
+        page.goto(url); page.locator('.add-btn').click(); expect(page.locator('[data-sr=dest-library]')).to_have_attribute('aria-pressed','true'); page.locator('[data-sr=dest-wishlist]').click(); expect(page.locator('[data-sr=dest-wishlist]')).to_have_attribute('aria-pressed','true'); page.locator('[data-sr=dest-library]').click(); page.locator('[data-sr=search]').click(); expect(page.locator('.intake-destination')).to_contain_text('My Library')
         ctx.route('https://openlibrary.org/search.json?**',lambda r:r.fulfill(json={'docs':[{'title':'אל תשכחי לנשום','author_name':['Example Author'],'cover_i':123,'key':'/works/OL1W'}]}))
         page.locator('#catalog-title').fill('אל תשכחי לנשום')
         page.locator('[data-sr=catalog-search]').click()
@@ -33,14 +33,14 @@ with sync_playwright() as pw:
         page.locator('#book-form button[type=submit]').click()
         page.locator('#search').fill('QA Book')
         expect(page.locator('#results-count')).to_have_text('1 book')
-        page.reload();page.locator('#search').fill('QA Book')
+        page.reload(); expect(page.locator('#dialog')).not_to_be_visible();page.locator('#search').fill('QA Book')
         expect(page.locator('#results-count')).to_have_text('1 book')
         page.locator('#mobile-nav [data-page=wishlist]' if width<=768 else '#nav [data-page=wishlist]').click()
-        page.locator('.add-btn').click(); page.locator('[data-sr=photo]').click()
+        page.locator('.add-btn').click(); expect(page.locator('[data-sr=dest-wishlist]')).to_have_attribute('aria-pressed','true'); page.locator('[data-sr=photo]').click(); expect(page.locator('.intake-destination')).to_contain_text('Wishlist')
         expect(page.locator('#intake-camera')).to_have_attribute('capture','environment')
         expect(page.locator('[data-sr=start-camera]')).to_be_visible()
         page.locator('[data-sr=manual]').click()
-        expect(page.locator('select[name=status]')).to_have_value('Not acquired')
+        expect(page.locator('select[name=status]')).to_have_value('Not acquired'); expect(page.locator('#book-destination')).to_contain_text('Wishlist'); expect(page.locator('#book-form button[type=submit]')).to_have_text('Add to Wishlist')
         page.locator('input[name=title]').fill('Wish QA')
         page.locator('#book-form button[type=submit]').click()
         page.locator('#search').fill('Wish QA'); expect(page.locator('#results-count')).to_have_text('1 book')
@@ -64,4 +64,5 @@ with sync_playwright() as pw:
         print(f'PASS: {width}x{height} manual intake, indexed search, reload persistence, JSON backup, cloud fallback, no JS errors, no horizontal overflow')
     browser.close()
 server.shutdown()
+
 
