@@ -8,3 +8,6 @@ main{max-width:1600px;margin:auto;padding:35px 34px 80px}.page-head{display:flex
 .brandmark img{object-fit:cover;border-radius:inherit}.brandmark{overflow:hidden}.install-help img{width:76px;height:76px;border-radius:18px;display:block;margin:8px auto 18px}.install-help ol{padding-left:22px;line-height:1.55}.install-help li{margin:8px 0}.dedication{font:italic 14px Georgia,serif;color:var(--muted);padding:12px 10px;border-top:1px solid var(--line);margin-top:10px;line-height:1.4}.dedication strong{color:var(--accent);font-weight:normal}
 
 .dedication{font-family:Georgia,serif;font-style:italic;text-align:center;color:var(--muted);padding:8px 4px;font-size:13px}.dedication small{display:block;font-size:11px;margin-top:3px}.dedication h3{font-family:inherit}
+
+
+#capture-cover[hidden]{display:none!important}.intake-tools a.secondary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:42px}
