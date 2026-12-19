@@ -16,6 +16,17 @@ vm.runInContext(read('intake.js'),ctx);
  assert.ok(vm.runInContext("catalogRank({title:'אל תשכחי לנשום',author:'מוראליס',cover:'https://example.com/c.jpg'},'אל תשכחי לנשום','מוראליס') > catalogRank({title:'ספר אחר',author:'אחר'},'אל תשכחי לנשום','מוראליס')",ctx));
  const results=await vm.runInContext("catalogLookup('Example','Author')",ctx);assert.equal(results[0].title,'Example');
  assert.equal(vm.runInContext("catalogClean({title:'X',author:'Y',cover:'javascript:alert(1)',isbn:'083500000022'}).cover",ctx),'');
+ assert.equal(vm.runInContext("guessOCR('\\nTitle\\nAuthor\\n').title",ctx),'Title');
+ assert.equal(vm.runInContext("guessOCR('שם הספר\\nשם המחבר').author",ctx),'שם המחבר');
+ assert.equal((await vm.runInContext("lookupURL('https://www.e-vrit.co.il/product/123/שם_הספר')",ctx)).title,'שם הספר');
+ assert.equal((await vm.runInContext("lookupURL('https://www.booknet.co.il/123')",ctx)).sourceUrl,'https://www.booknet.co.il/123');
+ const appCtx=vm.createContext({state:{books:[{status:'Not acquired',title:'Wish',author:'A',isbn:''},{status:'Not read',title:'Owned',author:'B',isbn:''}]},norm:s=>String(s).toLowerCase(),isbnValid:s=>/^97/.test(s),isbnClean:s=>s});
+ vm.runInContext(read('app.js').split('function isWish(b)')[1].split('function yearBooks()')[0].replace(/^/,'function isWish(b)'),appCtx);
+ assert.equal(vm.runInContext('ownedBooks().length',appCtx),1);
+ assert.equal(vm.runInContext("duplicateBook({title:'owned',author:'B',isbn:''},'different').title",appCtx),'Owned');
+ assert.equal(vm.runInContext("isWish({status:'Read',wishlist:true})",appCtx),false);
+ assert.ok(read('intake.js').includes('capture="environment"'));
+ assert.ok(read('intake.js').includes('getUserMedia'));
  const m=JSON.parse(read('manifest.webmanifest'));
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
@@ -34,3 +45,4 @@ vm.runInContext(read('intake.js'),ctx);
  assert.ok(read('index.html').includes('manifest.webmanifest'));
  console.log('PASS: ISBN validation, mocked lookup, URL fallback, manifest, PNG dimensions, required assets and JS syntax');
 })().catch(e=>{console.error(e);process.exit(1)});
+
