@@ -11,8 +11,11 @@ url=f'http://127.0.0.1:{server.server_port}/'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
     for width,height in [(1440,900),(768,1024),(360,800)]:
-        ctx=browser.new_context(viewport={'width':width,'height':height},accept_downloads=True)
+        ctx=browser.new_context(viewport={'width':width,'height':height},accept_downloads=True,service_workers='block')
         ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+        # Deliberately disable cloud for a reproducible local-only regression.
+        # The deployed configuration itself is validated by the Node smoke test.
+        ctx.route(url+'firebase-config.js',lambda r:r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG = null;'))
         page=ctx.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(url); page.locator('.add-btn').click(); page.locator('[data-sr=manual]').click()
         page.locator('input[name=title]').fill('QA Book')

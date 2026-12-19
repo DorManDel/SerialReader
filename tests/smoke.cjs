@@ -15,7 +15,17 @@ vm.runInContext(read('intake.js'),ctx);
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
  for(const f of ['index.html','style.css','app.js','intake.js','pwa.js','sw.js','portrait-logo.webp','icon-180.png','icon-32.png'])assert.ok(fs.statSync(path.join(root,f)).size>0);
- for(const f of ['app.js','intake.js','pwa.js','sw.js'])new vm.Script(read(f));
+ for(const f of ['app.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
+ const configContext=vm.createContext({window:{}});
+ vm.runInContext(read('firebase-config.js'),configContext);
+ const config=configContext.window.SERIALREADER_FIREBASE_CONFIG;
+ assert.equal(config.projectId,'serialreader-15f6e');
+ assert.equal(config.authDomain,config.projectId+'.firebaseapp.com');
+ assert.ok(/^AIza[\w-]+$/.test(config.apiKey));
+ assert.ok(/^1:\d+:web:[a-f0-9]+$/.test(config.appId));
+ assert.equal(config.appId.split(':')[1],config.messagingSenderId);
+ assert.deepEqual(Object.keys(config).sort(),['apiKey','appId','authDomain','messagingSenderId','projectId','storageBucket'].sort());
+ console.log('PASS: public Firebase client configuration and cloud script syntax');
  assert.ok(read('index.html').includes('manifest.webmanifest'));
  console.log('PASS: ISBN validation, mocked lookup, URL fallback, manifest, PNG dimensions, required assets and JS syntax');
 })().catch(e=>{console.error(e);process.exit(1)});
