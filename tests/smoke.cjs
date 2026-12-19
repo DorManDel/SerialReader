@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.join(__dirname,'..','dist');
 const read=n=>fs.readFileSync(path.join(root,n),'utf8');
-const ctx=vm.createContext({document:{addEventListener(){}},window:{},URL,console,AbortSignal,fetch:async()=>({ok:true,json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
+const ctx=vm.createContext({document:{addEventListener(){}},window:{},validUrl:s=>{try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}},URL,console,AbortSignal,fetch:async()=>({ok:true,json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
 vm.runInContext(read('intake.js'),ctx);
 (async()=>{
  assert.equal(vm.runInContext("isbnValid('9780141439518')",ctx),true);
@@ -11,6 +11,11 @@ vm.runInContext(read('intake.js'),ctx);
  const x=await vm.runInContext("lookupISBN('9780141439518')",ctx);assert.equal(x.title,'Example');assert.equal(x.author,'Author');
  assert.equal((await vm.runInContext("lookupURL('https://example.com/book')",ctx)).sourceUrl,'https://example.com/book');
  await assert.rejects(vm.runInContext("lookupURL('http://example.com/book')",ctx));
+ assert.equal(vm.runInContext("isbnValid('083500000022')",ctx),false);
+ assert.equal(vm.runInContext("catalogSimilarity('אל תשכחי לנשום','אַל תשכחי לנשום')",ctx),1);
+ assert.ok(vm.runInContext("catalogRank({title:'אל תשכחי לנשום',author:'מוראליס',cover:'https://example.com/c.jpg'},'אל תשכחי לנשום','מוראליס') > catalogRank({title:'ספר אחר',author:'אחר'},'אל תשכחי לנשום','מוראליס')",ctx));
+ const results=await vm.runInContext("catalogLookup('Example','Author')",ctx);assert.equal(results[0].title,'Example');
+ assert.equal(vm.runInContext("catalogClean({title:'X',author:'Y',cover:'javascript:alert(1)',isbn:'083500000022'}).cover",ctx),'');
  const m=JSON.parse(read('manifest.webmanifest'));
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
