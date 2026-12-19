@@ -37,7 +37,8 @@ function coverage(list,ev){let sum=0,total=0;for(const t of list){const w=STOP.h
 function score(book,ev){
  const full=tokens(book.title),core=tokens(String(book.title||'').split(/[:(–]| - /)[0]),names=String(book.author||'').split(',').map(tokens).filter(n=>n.length);
  const title=Math.max(coverage(full,ev),core.length?coverage(core,ev):0);
- const author=Math.max(0,...names.map(n=>coverage(n.filter(t=>t.length>1),ev)));
+ /* A word already used for the title does not also count as author evidence. */
+ const author=Math.max(0,...names.map(n=>coverage(n.filter(t=>t.length>1&&!core.includes(t)),ev)));
  const known=[...full,...names.flat()];let seen=0,total=0;
  for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>wordSim(k,e.text)))}
  const explained=total?seen/total:0,significant=core.filter(t=>!STOP.has(t)&&t.length>1).length;
