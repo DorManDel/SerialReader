@@ -37,3 +37,12 @@ R0.3 is the preserved baseline, not an acceptance-tested release. The following 
 - Proposed Firebase Auth + Firestore for shared library and private partner messages. See SYNC.md.
 - Personal dedication and surprises belong in the private relationship area. A playful invitation must preserve a genuine decline or dismiss action.
 - QA checklist tracks current versus planned features. Do not mark untested cases as passing.
+
+## Scanner track (2026-12-19)
+Approved order, with status. Proposed changes to it are P4 and P6 in DECISIONS.md.
+- P0 recognition fix: in review on `fix/r064-scan-reliability`. It also covers the core of R0.6.8 (automatic lookup, fuzzy ranking, one row per work, in-memory cache, rate-limit pause).
+- R0.6.7 mobile lab: not started.
+- R0.6.9 local cover comparison: not started.
+- R0.6.10 OCR engine benchmark: not started. Tesseract baseline recorded in SCANNER.md.
+- R0.7 independent scanner component: after reliability. `dist/scan-core.js` is already free of DOM and network code.
+- R0.7.1 feedback integration: later.
