@@ -27,6 +27,17 @@ vm.runInContext(read('intake.js'),ctx);
  assert.equal(vm.runInContext("isWish({status:'Read',wishlist:true})",appCtx),false);
  assert.ok(read('intake.js').includes('capture="environment"'));
  assert.ok(read('intake.js').includes('getUserMedia'));
+ assert.equal(vm.runInContext("guessOCR('0\\n//\\n-').title",ctx),'');
+ assert.equal(vm.runInContext("guessOCR('author\\nTitle',[{text:'author',confidence:80,bbox:{y0:0,y1:20}},{text:'Title',confidence:90,bbox:{y0:20,y1:70}}]).title",ctx),'Title');
+ assert.ok(read('cloud-sync.js').includes("const keepData=dialogMode==='data'"));
+ assert.ok(read('cloud-sync.js').includes("if(keepData)dataDialog()"));
+ const cameraCtx=vm.createContext({document:{addEventListener(){},querySelector(s){return this.nodes[s]},nodes:{'[data-sr=start-camera]':{},'#capture-cover':{},'#scan-video':{}}},window:{}});
+ vm.runInContext(read('intake.js'),cameraCtx);
+ vm.runInContext("cameraUI('active')",cameraCtx);
+ assert.equal(cameraCtx.document.nodes['[data-sr=start-camera]'].hidden,true);
+ assert.equal(cameraCtx.document.nodes['#capture-cover'].hidden,false);
+ vm.runInContext("cameraUI('idle')",cameraCtx);
+ assert.equal(cameraCtx.document.nodes['[data-sr=start-camera]'].hidden,false);
  const m=JSON.parse(read('manifest.webmanifest'));
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
@@ -45,4 +56,5 @@ vm.runInContext(read('intake.js'),ctx);
  assert.ok(read('index.html').includes('manifest.webmanifest'));
  console.log('PASS: ISBN validation, mocked lookup, URL fallback, manifest, PNG dimensions, required assets and JS syntax');
 })().catch(e=>{console.error(e);process.exit(1)});
+
 
