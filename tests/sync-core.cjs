@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),s=require('../dist/sync-core.js');
+const a=s.defaults(),b=s.clone(a);
+b.books.push({id:'abc',title:'Test',author:'Author',status:'Reading',notes:'private',cover:'data:image/png;base64,x'});
+assert.deepEqual(s.diff(a,b),[{type:'create',id:'abc',data:{title:'Test',author:'Author',status:'Reading',notes:'private',cover:'',sourceUrl:''}}]);
+const c=s.clone(b);c.books[0].notes='new';c.goal=30;c.logs=[{private:'log'}];
+assert.deepEqual(s.diff(b,c),[{type:'update',id:'abc',data:{notes:'new'}},{type:'prefs',data:{goal:30}}]);
+const d=s.clone(c);d.books=[];assert.deepEqual(s.diff(c,d),[{type:'delete',id:'abc'}]);
+assert.deepEqual(s.diff(c,s.clone(c)),[]);
+assert.throws(()=>s.cleanBook({id:'../other'}));
+assert.equal(s.status({ready:true,connected:true,pending:true}),'Saving changes');
+assert.equal(s.status({ready:true,connected:true,pending:false,fromCache:false}),'Synced');
+assert.equal(s.status({ready:true,connected:false}),'Offline / unconfirmed');
+assert.equal(s.status({ready:true,connected:true,failed:true}),'Sync failed');
+console.log('PASS: create/update/delete diff, metadata exclusions, URL sanitation, private logs and status');
