@@ -23,3 +23,6 @@ python tests/browser-smoke.py
 ## Release gate
 - Configured commit `8f00cf0` passed unit, rules emulator and local Chromium CI on both push and pull request. Exact invite-only rules were published to the real Spark Firestore in me-west1; Google provider and production hostname were verified. Local Chromium stubs cloud config to exercise local mode, not live Google Auth. Invitations, preview deploy, two-device sync and unauthorized-account denial still need verification. Keep PR #2 draft until then.
 Emulator rules + browser checks, Firebase invite-only, actual two-device sync/reconnect, no unauthorized access, verified DNS and HTTPS. Never activate billing to unblock a test.
+
+### Git integration recovery
+The Cloudflare GitHub App was missing SerialReader from its selected repositories. Added only `DorManDel/SerialReader`, preserving the existing selection. The disconnected warning cleared in Pages settings. A fresh preview-only push verifies automatic deployments; production remains unchanged.
