@@ -13,9 +13,11 @@ function distance(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=
 /* Short words must match exactly; one or two OCR slips are tolerated only in longer ones. */
 function wordSim(a,b){if(a===b)return 1;const n=Math.max(a.length,b.length);if(n<4||Math.abs(a.length-b.length)>2)return 0;const s=1-distance(a,b)/n;return s>=.7?s:0}
 function evidence(lines){
- const rows=(lines||[]).map(l=>({text:String(l.text||'').trim(),confidence:Number(l.confidence)||0,height:Math.max(1,(l.bbox?.y1||0)-(l.bbox?.y0||0))})).filter(l=>l.confidence>=30&&(/\p{L}{2}/u.test(l.text)||/^\d{2,4}$/.test(l.text))&&!NOISE.test(l.text));
- const max=Math.max(1,...(rows.some(r=>r.confidence>=60)?rows.filter(r=>r.confidence>=60):rows).map(r=>r.height)),words=new Map();
- for(const r of rows)for(const t of tokens(r.text))if(t.length>=2){const w=Math.min(1,r.height/max)*(r.confidence/100);if(w>(words.get(t)||0))words.set(t,w)}
+ const size=b=>Math.max(1,(b?.y1||0)-(b?.y0||0)),readable=t=>/\p{L}{2}/u.test(t)||/^\d{2,4}$/.test(t);
+ const rows=(lines||[]).map(l=>({text:String(l.text||'').trim(),parts:(l.words?.length?l.words:[l]).map(w=>({text:String(w.text||''),confidence:Number(w.confidence)||0,height:size(w.bbox)})).filter(w=>w.confidence>=25&&readable(w.text.trim()))})).filter(l=>l.parts.length&&!NOISE.test(l.text));
+ /* Size is measured per word: one junk glyph can inflate a whole line and make small print look like a title. */
+ const max=Math.max(1,...rows.flatMap(r=>r.parts).filter(w=>/\p{L}{3}|^\d{2,4}$/u.test(w.text)).map(w=>w.height)),words=new Map();
+ for(const r of rows)for(const p of r.parts)for(const t of tokens(p.text))if(t.length>=2){const w=Math.min(1,p.height/max)*(p.confidence/100);if(w>(words.get(t)||0))words.set(t,w)}
  const list=[...words].map(([text,weight])=>({text,weight})).sort((a,b)=>b.weight-a.weight);
  /* Hebrew + English OCR invents words in the other script; keep the dominant script for queries. */
  const hebrew=w=>/\p{Script=Hebrew}/u.test(w.text),sum=f=>list.filter(f).reduce((n,w)=>n+w.weight*w.text.length,0),he=sum(hebrew),en=sum(w=>!hebrew(w)),main=he>en*2?hebrew:en>he*2?w=>!hebrew(w):()=>true;
@@ -26,7 +28,7 @@ function queries(ev){
  const strong=ev.main.filter(w=>w.text.length>=3&&!STOP.has(w.text)).slice(0,6).map(w=>w.text),all=ev.main.slice(0,5).map(w=>w.text),out=[];
  const raw=new Map();for(const r of ev.rows)for(const w of r.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u)){const k=norm(w);if(k&&!raw.has(k))raw.set(k,w.replace(/["״]/g,''))}
  const join=list=>list.map(t=>raw.get(t)||t).join(' OR ');
- if(strong.length)out.push(join(strong));if(all.length&&(!strong.length||strong.length<2))out.push(join(all));
+ if(strong.length)out.push(join(strong));else if(all.length)out.push(join(all));
  const top=strong.slice(0,3);if(top.length>1&&strong.length>3)out.push(join(top));
  return [...new Set(out)].slice(0,2);
 }
@@ -39,7 +41,9 @@ function score(book,ev){
  const known=[...full,...names.flat()];let seen=0,total=0;
  for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>wordSim(k,e.text)))}
  const explained=total?seen/total:0,significant=core.filter(t=>!STOP.has(t)&&t.length>1).length;
- return {title,author,explained,significant,prominent:prominence(core,ev),total:.45*title+.25*author+.3*explained};
+ const prominent=prominence(core,ev);
+ /* Text in small print is usually another book by the same author. */
+ return {title,author,explained,significant,prominent,total:.45*title+.25*author+.3*explained-(prominent<.25?.15:0)};
 }
 const workTitle=t=>{const all=tokens(t),core=all.filter(x=>!STOP.has(x));return (core.length?core:all).join(' ')};
 const workKey=b=>workTitle(String(b.title||'').split(/[:(–]| - /)[0]),nameWords=b=>tokens(b.author).filter(t=>t.length>2);
