@@ -41,10 +41,10 @@ function score(book,ev){
  const author=Math.max(0,...names.map(n=>coverage(n.filter(t=>t.length>1&&!core.includes(t)),ev)));
  const known=[...full,...names.flat()];let seen=0,total=0;
  for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>wordSim(k,e.text)))}
- const explained=total?seen/total:0,significant=core.filter(t=>!STOP.has(t)&&t.length>1).length;
+ const explained=total?seen/total:0;
  const prominent=prominence(core,ev);
  /* Text in small print is usually another book by the same author. */
- return {title,author,explained,significant,prominent,total:.45*title+.25*author+.3*explained-(prominent<.25?.15:0)};
+ return {title,author,explained,prominent,total:.45*title+.25*author+.3*explained-(prominent<.25?.15:0)};
 }
 const workTitle=t=>{const all=tokens(t),core=all.filter(x=>!STOP.has(x));return (core.length?core:all).join(' ')};
 const workKey=b=>workTitle(String(b.title||'').split(/[:(–]| - /)[0]),nameWords=b=>tokens(b.author).filter(t=>t.length>2);
@@ -56,11 +56,12 @@ function rank(books,ev){
   const i=works.findIndex(w=>workKey(w.book)===key&&nameWords(w.book).some(n=>names.includes(n)));if(i<0)works.push(row);else if(s.total+(b.cover?.01:0)>works[i].score.total+(works[i].book.cover?.01:0))works[i]=row}
  return works.sort((a,b)=>b.score.total-a.score.total);
 }
-/* A match needs title evidence, corroboration (author, or a distinctive title), and a clear lead over the next work. */
+/* A match needs title and author evidence and a clear lead over the next work. A title alone is only offered as an option:
+   covers advertise other books ("includes an excerpt from…"). */
 const plausible=r=>r.score.title>=.5&&r.score.total>=.45&&(r.score.author>=.6||r.score.explained>=.4||r.score.prominent>=.45);
 function decide(ranked){
  const a=ranked[0],b=ranked[1];if(!a||!plausible(a))return {status:'none',best:null,alternatives:[]};
- const s=a.score,corroborated=s.author>=.6||(s.significant>=3&&s.title>=.85),lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
+ const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
  return {status:sure?'match':'ambiguous',best:a,alternatives:ranked.slice(sure?1:0).filter(plausible).slice(0,4)};
 }
 root.ScanCore={norm,tokens,wordSim,evidence,queries,score,rank,decide};

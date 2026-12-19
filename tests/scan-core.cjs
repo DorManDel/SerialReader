@@ -23,6 +23,7 @@ assert.ok(!/[א-ת]/.test(S.queries(S.evidence([line('The Martian'),line('Andy W
 const word=(text,h,confidence=90)=>({text,confidence,bbox:{y0:0,y1:h}}),small=t=>t.split(' ').map(w=>word(w,11));
 assert.notEqual(run([line('YANAGIHARA',63,35),{...line('A for THE PEOPLE IN THE TREES',29),words:[word('A',29),word('for',24,30),...small('THE PEOPLE IN THE TREES')]}],[{title:'The People in the Trees',author:'Hanya Yanagihara'}]).status,'match');
 assert.notEqual(run([line('Sap',80),line('Humankind',30)],[{title:'SAP',author:'SAP'}]).status,'match');
+const badge=run([line("Someone Else's Shoes",12)],[{title:"Someone Else's Shoes",author:'Jojo Moyes'}]);assert.equal(badge.status,'ambiguous');assert.equal(badge.alternatives.length,1);
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
