@@ -1,5 +1,5 @@
 "use strict";
-const CACHE="serialreader-shell-v06";
+const CACHE="serialreader-shell-v06-intake1";
 const SHELL=["./","./index.html","./style.css","./app.js","./intake.js","./pwa.js","./sync-core.js","./firebase-config.js","./cloud-sync.js","./manifest.webmanifest","./portrait-logo.webp","./icon-192.png","./icon-512.png","./icon-180.png","./icon-32.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("serialreader-shell-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
