@@ -15,6 +15,11 @@ assert.notEqual(run([line('אשמת'),line('מרסדס רון',25)],[{title:'א�
 assert.equal(run([],[gatsby]).status,'none');assert.equal(S.decide([]).status,'none');
 // A correct author alone never identifies a book.
 assert.notEqual(run([line('STEPHEN KING')],[{title:'Carrie',author:'Stephen King'}]).status,'match');
+// Found on real covers: "author of <other book>" in small print, summaries of the same book, junk Hebrew on an English cover.
+assert.notEqual(run([line('YANAGIHARA',80),line('AUTHOR OF THE PEOPLE IN THE TREES',15)],[{title:'The People in the Trees',author:'Hanya Yanagihara'}]).status,'match');
+assert.notEqual(run([line('YANAGIHARA',90),line('THE PEOPLE IN THE TREES',15)],[{title:'The People in the Trees',author:'Hanya Yanagihara'}]).status,'match');
+r=run([line('Atomic Habits'),line('James Clear',30)],[{title:'Summary of Atomic Habits by James Clear',author:'James Clear'},{title:'Atomic Habit',author:'James Clear'},{title:'Atomic Habits',author:'James Clear'}]);assert.equal(r.status,'match');assert.equal(r.best.book.title,'Atomic Habits');
+assert.ok(!/[א-ת]/.test(S.queries(S.evidence([line('The Martian'),line('Andy Weir',30),line('יסאס',20,40)])).join()));
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));

@@ -36,13 +36,14 @@ function catalogNorm(s){return String(s||'').normalize('NFKD').replace(/\p{M}/gu
 function catalogSimilarity(a,b){a=catalogNorm(a);b=catalogNorm(b);if(!a||!b)return 0;if(a===b)return 1;const x=new Set(a.split(' ')),y=new Set(b.split(' '));return 2*[...x].filter(v=>y.has(v)).length/(x.size+y.size)}
 function catalogRank(b,title,author){return .75*catalogSimilarity(b.title,title)+(String(author||'').trim()? .25*catalogSimilarity(b.author,author):0)+(b.cover? .02:0)}
 function catalogClean(b){return {...b,title:String(b.title||'').slice(0,200),author:String(b.author||'').slice(0,160),pages:Math.min(1000000,Math.max(0,Math.floor(Number(b.pages)||0))),genres:(b.genres||[]).filter(x=>typeof x==='string').slice(0,15),isbn:isbnValid(b.isbn)?isbnClean(b.isbn):'',cover:validUrl(b.cover),sourceUrl:validUrl(b.sourceUrl)}}
-const OL_FIELDS='&fields=title,author_name,number_of_pages_median,cover_i,isbn,key';
-function catalogOpenLibrary(j){return (j?.docs||[]).map(b=>({title:b.title,author:(b.author_name||[]).join(', '),pages:b.number_of_pages_median,isbn:(b.isbn||[]).find(isbnValid),cover:b.cover_i>0?'https://covers.openlibrary.org/b/id/'+b.cover_i+'-M.jpg':'',sourceUrl:/^\/works\/OL\d+W$/.test(b.key||'')?'https://openlibrary.org'+b.key:'',source:'Open Library'}))}
+/* No ISBN here: Open Library returns every edition's, so the first one is arbitrary, and the field makes the call several times slower. */
+const SCAN_FIELDS='&fields=title,author_name,number_of_pages_median,cover_i,key,edition_count';
+function catalogOpenLibrary(j){return (j?.docs||[]).map(b=>({title:b.title,author:(b.author_name||[]).join(', '),pages:b.number_of_pages_median,isbn:(b.isbn||[]).find(isbnValid),cover:b.cover_i>0?'https://covers.openlibrary.org/b/id/'+b.cover_i+'-M.jpg':'',editions:b.edition_count,sourceUrl:/^\/works\/OL\d+W$/.test(b.key||'')?'https://openlibrary.org'+b.key:'',source:'Open Library'}))}
 function catalogGoogle(j){return (j?.items||[]).map(b=>{const v=b.volumeInfo||{};return {title:v.title,author:(v.authors||[]).join(', '),pages:v.pageCount,genres:v.categories,isbn:(v.industryIdentifiers||[]).map(x=>x.identifier).find(isbnValid),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),sourceUrl:'https://books.google.com/books?id='+encodeURIComponent(b.id),source:'Google Books'}})}
 /* Sends at most two short word queries; never the photo. */
 async function identifyFromLines(lines){
  const ev=ScanCore.evidence(lines),qs=ScanCore.queries(ev);if(!qs.length)return {status:'none',best:null,alternatives:[],queries:qs,online:true};
- const found=await Promise.allSettled([...qs.map(q=>getJson('https://openlibrary.org/search.json?q='+encodeURIComponent(q)+'&limit=20'+OL_FIELDS).then(catalogOpenLibrary)),getJson('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(ev.words.slice(0,5).map(w=>w.text).join(' '))+'&maxResults=10&printType=books').then(catalogGoogle)]);
+ const found=await Promise.allSettled([...qs.map(q=>getJson('https://openlibrary.org/search.json?q='+encodeURIComponent(q)+'&limit=20'+SCAN_FIELDS).then(catalogOpenLibrary)),getJson('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(ev.main.slice(0,5).map(w=>w.text).join(' '))+'&maxResults=10&printType=books').then(catalogGoogle)]);
  const books=found.flatMap(r=>r.status==='fulfilled'?r.value:[]).map(catalogClean).filter(b=>b.title&&b.author);
  return {...ScanCore.decide(ScanCore.rank(books,ev)),queries:qs,online:found.some(r=>r.status==='fulfilled')};
 }
