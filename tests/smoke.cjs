@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root=path.join(__dirname,'..','dist');
 const read=n=>fs.readFileSync(path.join(root,n),'utf8');
 const ctx=vm.createContext({document:{addEventListener(){}},window:{},validUrl:s=>{try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}},URL,console,AbortSignal,fetch:async()=>({ok:true,json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
-vm.runInContext(read('intake.js'),ctx);
+vm.runInContext(read('scan-core.js'),ctx);vm.runInContext(read('intake.js'),ctx);
 (async()=>{
  assert.equal(vm.runInContext("isbnValid('9780141439518')",ctx),true);
  assert.equal(vm.runInContext("isbnValid('9780141439519')",ctx),false);
@@ -42,7 +42,7 @@ vm.runInContext(read('intake.js'),ctx);
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
  for(const f of ['index.html','style.css','app.js','intake.js','pwa.js','sw.js','portrait-logo.webp','icon-180.png','icon-32.png'])assert.ok(fs.statSync(path.join(root,f)).size>0);
- for(const f of ['app.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
+ for(const f of ['app.js','scan-core.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
  const configContext=vm.createContext({window:{}});
  vm.runInContext(read('firebase-config.js'),configContext);
  const config=configContext.window.SERIALREADER_FIREBASE_CONFIG;

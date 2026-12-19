@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');require('../dist/scan-core.js');
+const S=globalThis.ScanCore,line=(text,height=60,confidence=90)=>({text,confidence,bbox:{y0:0,y1:height}});
+const run=(lines,books)=>S.decide(S.rank(books,S.evidence(lines)));
+const gatsby={title:'The Great Gatsby',author:'F. Scott Fitzgerald'},expect={title:'Great Expectations',author:'Charles Dickens'};
+// A title split over lines and one misread letter still identify the book.
+let r=run([line('The Great'),line('Gatsbv'),line('F. Scott Fitzgerald',25)],[expect,gatsby]);assert.equal(r.status,'match');assert.equal(r.best.book,gatsby);
+// Author printed larger than the title.
+r=run([line('COLLEEN HOOVER',110),line('It Ends',80),line('With Us',80)],[{title:'It Starts with Us',author:'Colleen Hoover'},{title:'It Ends With Us',author:'Colleen Hoover'}]);assert.equal(r.status,'match');assert.equal(r.best.book.title,'It Ends With Us');
+// Hebrew, including niqqud and final letters.
+r=run([line('סיפור על'),line('אהבה וחושך'),line('עמוס עוז',25)],[{title:'מיכאל שלי',author:'עמוס עוז'},{title:'סִפּוּר על אהבה וחושך',author:'עמוס עוז'}]);assert.equal(r.status,'match');
+// Abstain: junk text, title only shared by two authors, near-identical series titles, empty input.
+assert.equal(run([line('wl ei'),line('hap')],[gatsby,expect]).status,'none');
+assert.notEqual(run([line('Pride')],[{title:'Pride',author:'Ibi Zoboi'},{title:'Pride',author:'Other Person'}]).status,'match');
+assert.notEqual(run([line('אשמת'),line('מרסדס רון',25)],[{title:'אשמתי',author:'מרסדס רון'},{title:'אשמתך',author:'מרסדס רון'}]).status,'match');
+assert.equal(run([],[gatsby]).status,'none');assert.equal(S.decide([]).status,'none');
+// A correct author alone never identifies a book.
+assert.notEqual(run([line('STEPHEN KING')],[{title:'Carrie',author:'Stephen King'}]).status,'match');
+// Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
+const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
+assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
+assert.equal(S.wordSim('it','is'),0);assert.equal(S.rank([gatsby,{title:'Great Gatsby',author:'F. Scott Fitzgerald'}],S.evidence([line('The Great Gatsby')])).length,1);
+console.log('PASS: scan matching, OCR slips, Hebrew, abstention and query bounds');
