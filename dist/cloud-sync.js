@@ -23,7 +23,7 @@ function syncRender(){if(!receivedBooks||!receivedPrefs||!booksMeta||!prefsMeta)
  if(dialogMode==='data')dataDialog();
 }
 async function handleUser(user){detach();const token=epoch;currentUser=user;if(!user){localMode();return}
- phase='loading';closeDialog();replaceLibrary(core.defaults());dataDialog();
+ const keepData=dialogMode==='data';phase='loading';closeDialog();replaceLibrary(core.defaults());if(keepData)dataDialog();
  try{
   const member=await sdk.getDocFromServer(sdk.doc(db,'members',user.uid));if(token!==epoch)return;
   if(!member.exists()||member.data().active!==true){quarantine('This account has not been invited.');return}
@@ -73,3 +73,4 @@ window.addEventListener('online',repaint);window.addEventListener('offline',repa
 window.addEventListener('beforeunload',e=>{if(queued||failed){e.preventDefault();e.returnValue=''}});
 if(config)init();
 })();
+
