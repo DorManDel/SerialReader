@@ -43,3 +43,6 @@ Results are not yet verified; planned entries require implementation.
 | SR-37 | P1 | Relationships | Partner role boundaries | Partner can send message but cannot edit books unless explicitly authorized. | Planned |
 | SR-38 | P1 | Feedback | Report bug from site | GitHub issue form opens with sanitized diagnostics and user submits. | Planned |
 | SR-39 | P1 | Library | Series and quote manager | Series order and book-linked quotes persist. | Planned |
+| SR-40 | P0 | Intake | Barcode photo and live scan on iPhone | ISBN is read through ZXing. | Ready, not tested on a device |
+| SR-41 | P0 | Intake | Cover photo, title and author readable | One suggestion under "Is this your book?"; nothing saved before review. | Ready, not tested on a device |
+| SR-42 | P0 | Intake | Cover photo, unclear text | No confident suggestion; options or manual fields. | Ready, not tested on a device |
