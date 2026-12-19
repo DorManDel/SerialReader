@@ -11,3 +11,7 @@ main{max-width:1600px;margin:auto;padding:35px 34px 80px}.page-head{display:flex
 
 
 #capture-cover[hidden]{display:none!important}.intake-tools a.secondary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:42px}
+
+
+[data-sr=start-camera][hidden],#scan-video[hidden],#capture-cover[hidden]{display:none!important}
+.destination-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.destination-toggle button{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 8px;border:1px solid var(--line);background:var(--panel);border-radius:12px;color:var(--ink);font-weight:700}.destination-toggle button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}.intake-destination{display:flex;align-items:center;gap:6px;color:var(--accent);background:var(--soft);border-radius:10px;padding:10px 12px;margin:8px 0 16px;font-size:14px}.intake-option .intake-symbol i svg,.destination-toggle svg,.intake-destination svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
