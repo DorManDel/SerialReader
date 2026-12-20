@@ -43,13 +43,14 @@ function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Heb
  L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)alone.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)pairs.push('('+all('title',a)+' and '+all('creator',b)+')')})});
  return [pairs,alone].filter(x=>x.length).map(x=>'('+x.join(' or ')+')'+BK)}
 /* Translations carry the Hebrew title as a side note, so only records titled in Hebrew are kept. */
-async function nliSearch(rows,words){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
+const nliOn=()=>root.SERIALREADER_ENV?root.SERIALREADER_ENV.nli:true;
+async function nliSearch(rows,words){if(!nliOn())return [];const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
  for(const q of [...nliLines(rows),...(loose.length?[nliPairs(loose)]:[])])try{const r=he(await nli(q,50,7000));if(r.length)return r}catch(e){failed=e}
  if(failed)throw failed;return []}
 const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,5);
 
 async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw Error('Enter a valid ISBN-10 or ISBN-13.');
- const israeli=/^(978)?965/.test(isbn),[o,n]=await Promise.allSettled([getJson(OL+'isbn='+isbn+'&limit=1&fields=title,author_name,number_of_pages_median,cover_i'),nli('alma.isbn='+isbn,3,8000)]);
+ const israeli=/^(978)?965/.test(isbn),[o,n]=await Promise.allSettled([getJson(OL+'isbn='+isbn+'&limit=1&fields=title,author_name,number_of_pages_median,cover_i'),nliOn()?nli('alma.isbn='+isbn,3,8000):[]]);
  const ol=fromOpenLibrary(o.value)[0],il=n.value?.[0];let best=israeli?il||ol:ol||il;
  if(!best||!best.cover){const g=await getJson('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn+'&maxResults=5').then(j=>(j.items||[]).filter(b=>(b.volumeInfo?.industryIdentifiers||[]).some(x=>isbnClean(x.identifier)===isbn))).then(items=>fromGoogle({items})[0]).catch(()=>null);best=best?{...best,cover:g?.cover||''}:g}
  if(!best?.title){if(o.status==='rejected'&&n.status==='rejected')throw Error('Catalogs are unavailable right now.');throw Error('No matching ISBN found. Try title / author search.')}
@@ -58,7 +59,7 @@ async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw E
 async function byWords(lines,trace={}){const ev=ScanCore.evidence(lines),qs=ScanCore.queries(ev),jobs=[];if(!qs.length)return {status:'none',best:null,alternatives:[],online:true};
  const run=(name,query,p)=>{const t=performance.now(),row={name,query};(trace.providers??=[]).push(row);jobs.push(p.then(r=>{row.ms=Math.round(performance.now()-t);row.records=r.length;return r},e=>{row.ms=Math.round(performance.now()-t);row.error=String(e?.message||e).slice(0,80);throw e}))};
  for(const q of qs)run('Open Library',q,once('ol:'+q,()=>getJson(OL+'q='+enc(q)+'&limit=20'+OL_FIELDS,8000).then(fromOpenLibrary)));
- const he=hebrewWords(ev.main.map(w=>w.raw));if(he.length){const rows=[...ev.rows].sort((a,b)=>b.size-a.size).map(r=>r.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u));run('National Library of Israel',he.join(' '),nliSearch(rows,he))}
+ const he=hebrewWords(ev.main.map(w=>w.raw));if(he.length&&nliOn()){const rows=[...ev.rows].sort((a,b)=>b.size-a.size).map(r=>r.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u));run('National Library of Israel',he.join(' '),nliSearch(rows,he))}
  const g=ev.main.slice(0,5).map(w=>w.raw).join(' ');run('Google Books',g,getJson('https://www.googleapis.com/books/v1/volumes?q='+enc(g)+'&maxResults=10&printType=books',8000).then(fromGoogle));
  /* Stop waiting once a near-perfect match is in; slow catalogs must not hold it up. */
  const books=[],rankNow=()=>ScanCore.rank(books,ev);let online=false;

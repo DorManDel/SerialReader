@@ -46,7 +46,7 @@ for(const f of ['scan-core.js','scanner.js'])vm.runInContext(read(f),ctx);Object
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
  for(const f of ['index.html','style.css','app.js','intake.js','pwa.js','sw.js','portrait-logo.webp','icon-180.png','icon-32.png'])assert.ok(fs.statSync(path.join(root,f)).size>0);
- for(const f of ['app.js','scan-core.js','ocr-paddle.js','scanner.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
+ for(const f of ['env.js','app.js','scan-core.js','ocr-paddle.js','scanner.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
  const configContext=vm.createContext({window:{}});
  vm.runInContext(read('firebase-config.js'),configContext);
  const config=configContext.window.SERIALREADER_FIREBASE_CONFIG;
@@ -56,6 +56,10 @@ for(const f of ['scan-core.js','scanner.js'])vm.runInContext(read(f),ctx);Object
  assert.ok(/^1:\d+:web:[a-f0-9]+$/.test(config.appId));
  assert.equal(config.appId.split(':')[1],config.messagingSenderId);
  assert.deepEqual(Object.keys(config).sort(),['apiKey','appId','authDomain','messagingSenderId','projectId','storageBucket'].sort());
+ for(const [host,cloud,nli] of [['serialreader.pages.dev',true,false],['feature-r07-production-readiness.serialreader.pages.dev',false,true],['abc123.serialreader.pages.dev',false,true],['localhost',false,true],['evil-serialreader.pages.dev',false,false],['example.com',false,false]]){
+  const c=vm.createContext({window:{location:{hostname:host}}});vm.runInContext(read('env.js'),c);vm.runInContext(read('firebase-config.js'),c);
+  assert.equal(!!c.window.SERIALREADER_FIREBASE_CONFIG,cloud,host);assert.equal(c.window.SERIALREADER_ENV.nli,nli,host);}
+ console.log('PASS: previews cannot reach the real Firebase project; National Library off in production');
  console.log('PASS: public Firebase client configuration and cloud script syntax');
  assert.ok(read('index.html').includes('manifest.webmanifest'));
  console.log('PASS: ISBN validation, mocked lookup, URL fallback, manifest, PNG dimensions, required assets and JS syntax');

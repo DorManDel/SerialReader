@@ -8,3 +8,5 @@ window.SERIALREADER_FIREBASE_CONFIG = {
   "messagingSenderId": "354884193737",
   "appId": "1:354884193737:web:a02f614e284d9dec83ec18"
 };
+/* Real project only on approved hosts; see env.js. */
+if(window.SERIALREADER_ENV&&!window.SERIALREADER_ENV.cloud)window.SERIALREADER_FIREBASE_CONFIG=null;
