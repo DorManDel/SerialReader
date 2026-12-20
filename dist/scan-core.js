@@ -14,9 +14,13 @@ const tokens=s=>norm(s).split(' ').filter(Boolean);
 function distance(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=r}return p[b.length]}
 /* Short words must match exactly; one or two OCR slips are tolerated only in longer ones. */
 function wordSim(a,b){if(a===b)return 1;const n=Math.max(a.length,b.length);if(n<4||Math.abs(a.length-b.length)>2)return 0;const s=1-distance(a,b)/n;return s>=.7?s:0}
+/* "Bestselling author of" + another title on the next line: that title is an advertisement, also when OCR cuts the first line short. */
+const ADVERT=/\bauth(or?s?)?( ?of)?$/i;
+function adverts(lines){const box=l=>l.bbox||{},size=l=>(box(l).y1||0)-(box(l).y0||0),out=new Set();for(const a of lines)if(ADVERT.test(String(a.text||'').trim()))for(const b of lines)if(b!==a&&size(b)>0&&size(b)<=size(a)*2.2&&box(b).y0>=box(a).y0+size(a)*.5&&box(b).y0-box(a).y1<=size(a)*1.6)out.add(b);return out}
 function evidence(lines){
+ const skip=adverts(lines||[]);
  const size=b=>Math.max(1,(b?.y1||0)-(b?.y0||0)),readable=t=>/\p{L}{2}/u.test(t)||/^\d{2,4}$/.test(t);
- const rows=(lines||[]).map(l=>({...l,text:uncase(l.text).trim()})).map(l=>({text:l.text,parts:(l.words?.length?l.words:[l]).map(w=>({text:String(w.text||''),confidence:Number(w.confidence)||0,height:size(w.bbox)})).filter(w=>w.confidence>=25&&readable(w.text.trim()))})).filter(l=>l.parts.length&&!NOISE.test(l.text));
+ const rows=(lines||[]).filter(l=>!skip.has(l)).map(l=>({...l,text:uncase(l.text).trim()})).map(l=>({text:l.text,parts:(l.words?.length?l.words:[l]).map(w=>({text:String(w.text||''),confidence:Number(w.confidence)||0,height:size(w.bbox)})).filter(w=>w.confidence>=25&&readable(w.text.trim()))})).filter(l=>l.parts.length&&!NOISE.test(l.text));
  /* Size is measured per word: one junk glyph can inflate a whole line and make small print look like a title. */
  const max=Math.max(1,...rows.flatMap(r=>r.parts).filter(w=>/\p{L}{3}|^\d{2,4}$/u.test(w.text)).map(w=>w.height)),words=new Map();
  for(const r of rows)for(const p of r.parts)for(const t of tokens(p.text))if(t.length>=2){const w=Math.min(1,p.height/max)*(p.confidence/100);if(w>(words.get(t)?.weight||0))words.set(t,{weight:w,raw:p.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).find(x=>norm(x)===t)?.replace(/["״]/g,'')||t})}
@@ -49,9 +53,11 @@ function score(book,ev){
  const known=[...full,...names.flat()];let seen=0,total=0;
  for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>k.length>=4&&e.text.length>=7&&e.text.includes(k)?.95:wordSim(k,e.text)))}
  const explained=total?seen/total:0;
+ /* The largest word that this book does not explain. */
+ const loud=Math.max(0,...ev.words.filter(e=>e.text.length>=4&&!STOP.has(e.text)&&!known.some(k=>(k.length>=4&&e.text.includes(k))||(e.text.length>=4&&k.includes(e.text))||wordSim(k,e.text))).map(e=>e.weight));
  const prominent=prominence(core,ev);
  /* Text in small print is usually another book by the same author. */
- return {title,author,explained,prominent,total:.45*title+.25*author+.3*explained-(prominent<.25?.15:0)};
+ return {title,author,explained,prominent,loud,total:.45*title+.25*author+.3*explained-(prominent<.25?.15:0)};
 }
 const workTitle=t=>{const all=tokens(t),core=all.filter(x=>!STOP.has(x));return (core.length?core:all).join(' ')};
 const workKey=b=>workTitle(String(b.title||'').split(/[:(–]| - /)[0]),nameWords=b=>tokens(b.author).filter(t=>t.length>2);
@@ -72,7 +78,8 @@ function rank(books,ev){
 const plausible=r=>(r.score.title>=.5||(r.score.title>=.35&&r.score.author>=.9&&r.score.prominent>=.25))&&r.score.total>=.45&&(r.score.author>=.6||r.score.explained>=.4||(r.score.prominent>=.45&&tokens(r.book.title).length>1));
 function decide(ranked){
  const a=ranked[0],b=ranked[1];if(!a||!plausible(a))return {status:'none',best:null,alternatives:[]};
- const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
+ const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,/* Much larger text that belongs to neither title nor author means this is probably not the title. */
+  quiet=s.loud<=Math.max(.35,s.prominent*2),sure=quiet&&s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
  return {status:sure?'match':'ambiguous',best:a,alternatives:ranked.slice(sure?1:0).filter(plausible).slice(0,4)};
 }
 /* Earlier confirmations: the newest one wins. A store barcode must be identical; cover text must share most of its words. */

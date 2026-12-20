@@ -36,4 +36,9 @@ r=run([line('רומן רוסי'),line('מאיר שלו')],[{title:'רומן רו
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
 assert.equal(S.wordSim('it','is'),0);assert.equal(S.rank([gatsby,{title:'Great Gatsby',author:'F. Scott Fitzgerald'}],S.evidence([line('The Great Gatsby')])).length,1);
+// Found live on 2026-12-20: the cover advertises an earlier book by the same author in small print above the title.
+{const at=(text,y0,y1)=>({text,confidence:98,bbox:{y0,y1}}),daisy={title:'Daisy Jones & The Six',author:'Taylor Jenkins Reid',editions:30},malibu={title:'Malibu Rising',author:'Taylor Jenkins Reid'};
+ const cover=first=>[...first,at('DAISYJONES&THESIX',40,52),at('MALIBU',108,139),at('RISING',173,206),at('A NOVEL',277,287),at('TAYLOR',328,359),at('JENKINS REID',389,419)];
+ r=run(cover([at('New York Times bestselling autho',24,35)]),[daisy,malibu]);assert.equal(r.best.book,malibu);assert.equal(r.status,'match');
+ r=run(cover([]),[daisy]);assert.notEqual(r.status,'match','a small title never beats large unexplained words')}
 console.log('PASS: scan matching, OCR slips, Hebrew, abstention and query bounds');

@@ -4,7 +4,7 @@
    Catalogs live in providers.js, decisions in scan-core.js.
    barcode -> catalog by ISBN; otherwise OCR -> ScanCore evidence -> catalogs by words -> ScanCore decision. */
 (root=>{
-const VERSION='0.8.0',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
+const VERSION='0.8.1',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
 
 /* ---- match cover text with the catalogs, stopping early once a near-perfect match is in ---- */
 async function byWords(lines,trace={}){const ev=ScanCore.evidence(lines);if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
@@ -57,8 +57,8 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true,known=[]}={}
  if(code.isbn)return done({kind:'isbn',isbn:code.isbn});
  const linked=code.other&&ScanCore.recallCode(known,code.other);if(linked){report.known='code';return done({kind:'cover',otherCode:code.other,result:{status:'known',best:{book:linked},alternatives:[{book:linked}],online:true},lines:[],text:''})}
  if(!cover)return done({kind:'none',otherCode:code.other});
- onStatus('Reading the cover text on this device…');const canvas=draw(bmp,1600);let lines=[],engine='paddle',checked=false;t=performance.now();
- try{lines=await PaddleOCR.read(canvas);lap('ocr',t,{engine:'PP-OCRv4',thread:PaddleOCR.where(),lines:lines.length})}catch(e){engine='tesseract';report.ocrError=String(e?.message||e);lines=await oldOCR(canvas);lap('ocr',t,{engine:'Tesseract',lines:lines.length})}
+ onStatus('Reading the cover text on this device…');let canvas=draw(bmp,1600);let lines=[],engine='paddle',checked=false;t=performance.now();
+ try{const read=await PaddleOCR.read(canvas);lines=read.lines;if(read.turn)canvas=PaddleOCR.rotate(canvas,read.turn);lap('ocr',t,{engine:'PP-OCRv4',turn:Math.round(read.turn),thread:PaddleOCR.where(),lines:lines.length})}catch(e){engine='tesseract';report.ocrError=String(e?.message||e);lines=await oldOCR(canvas);lap('ocr',t,{engine:'Tesseract',lines:lines.length})}
  if(!alive())return done({kind:'cancelled'});
  const reread=async()=>{checked=true;onStatus('Reading Hebrew text…');const s=performance.now();try{lines=await hebrew(canvas,lines.map(l=>l)).catch(()=>lines)}finally{lap('hebrew',s)}};
  const raw=lines;if(engine==='paddle'&&looksHebrew(lines))await reread();if(!alive())return done({kind:'cancelled'});
