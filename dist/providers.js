@@ -108,12 +108,13 @@ const registry=[openLibrary,nationalLibrary,wikidata,googleBooks],/* Sources swi
 /* Ask every enabled provider. Each answer is reported as it arrives; one failure never hides the others. */
 /* state() is asked after every answer: 'settled' ends the wait at once, 'match' after a short grace for a rival to appear. Otherwise it ends when the sources that matter for this
    script have answered, or after the soft limit if there is something to show. Late answers stay in the cache. */
-/* A word search ends after HARD at the latest. Until 0.9.1 a book that no catalog has kept the reader waiting up to 38 seconds. */
-const SOFT=2000,GRACE=400,HARD=6000;
-async function ask(method,args,{trace,onRecords=()=>{},state=()=>'open',enough}={}){
+/* A word search ends after HARD at the latest. Until 0.9.1 a book that no catalog has kept the reader waiting up to 38 seconds.
+   In the live benchmark no right answer took longer than 3.7 s, except one at 6.5 s. */
+const SOFT=2000,GRACE=400,HARD=4000;
+async function ask(method,args,{trace,onRecords=()=>{},state=()=>'open',enough,limit=HARD}={}){
  const t0=performance.now(),jobs=active(method).map(p=>{const note={},row={id:p.id,name:p.name};trace?.push(row);const end=x=>Object.assign(row,x,{ms:Math.round(performance.now()-t0),cache:note.hits&&!note.misses?'hit':note.hits?'partial':'miss',queries:note.queries});
   return {main:p.primary?p.primary(args[0]):false,run:Promise.resolve().then(()=>p[method](...args,note)).then(r=>{if(row.late)return true;end({records:r.length});onRecords(r,p);return true},e=>{if(!row.late)end({error:String(e?.message||e).slice(0,80)});return false}),row}});
- let online=false,matched=0;await new Promise(ok=>{let left=jobs.length;const mains=new Set(jobs.filter(j=>j.main)),over=()=>{const s=state(),t=performance.now()-t0;if(s==='match')matched||=t;else matched=0;return !left||enough?.()||s==='settled'||(trace&&t>=HARD)||(matched&&t-matched>=GRACE)||(trace&&online&&mains.size===0&&jobs.some(j=>j.main)&&(s!=='none'||t>SOFT))||(trace&&online&&t>=SOFT&&s!=='none')};
+ let online=false,matched=0;await new Promise(ok=>{let left=jobs.length;const mains=new Set(jobs.filter(j=>j.main)),over=()=>{const s=state(),t=performance.now()-t0;if(s==='match')matched||=t;else matched=0;return !left||enough?.()||s==='settled'||(trace&&t>=limit)||(matched&&t-matched>=GRACE)||(trace&&online&&mains.size===0&&jobs.some(j=>j.main)&&(s!=='none'||t>SOFT))||(trace&&online&&t>=SOFT&&s!=='none')};
   if(!left)ok();const timer=setInterval(()=>{if(over()){clearInterval(timer);ok()}},100);for(const j of jobs)j.run.then(good=>{online||=good;left--;mains.delete(j);if(over()){clearInterval(timer);ok()}})});
  for(const j of jobs)if(j.row.ms===undefined)Object.assign(j.row,{late:true,ms:Math.round(performance.now()-t0)});return online}
 

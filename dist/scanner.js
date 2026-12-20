@@ -4,12 +4,12 @@
    Catalogs live in providers.js, decisions in scan-core.js.
    barcode -> catalog by ISBN; otherwise OCR -> ScanCore evidence -> catalogs by words -> ScanCore decision. */
 (root=>{
-const VERSION='0.9.3',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
+const VERSION='0.9.4',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
 
 /* ---- match cover text with the catalogs, stopping early once a near-perfect match is in ---- */
-async function byWords(lines,trace={},size){const ev=ScanCore.evidence(lines,size);trace.input=ev.kind;if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
+async function byWords(lines,trace={},size,limit){const ev=ScanCore.evidence(lines,size);trace.input=ev.kind;if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
  const books=[],t0=performance.now(),found=list=>ScanCore.settled(ScanCore.rank(list,ev)),state=()=>{const r=ScanCore.rank(books,ev);if(ScanCore.settled(r))return 'settled';const s=ScanCore.decide(r).status;if(s==='match')trace.firstMatchMs??=Math.round(performance.now()-t0);return s};trace.providers=[];
- const online=await Catalogs.ask('byWords',[ev,found],{trace:trace.providers,onRecords:r=>books.push(...r.filter(b=>b.title&&b.author)),state}),ranked=ScanCore.rank(books,ev);
+ const online=await Catalogs.ask('byWords',[ev,found],{trace:trace.providers,onRecords:r=>books.push(...r.filter(b=>b.title&&b.author)),state,limit}),ranked=ScanCore.rank(books,ev);
  trace.evidence=ev.words.slice(0,20);trace.blocks=ev.blocks.slice(0,6).map(b=>b.text);trace.candidates=ranked.slice(0,8).map(r=>({title:r.book.title,author:r.book.author,source:r.book.source,level:r.book.level,isbn:r.book.isbn||undefined,year:r.book.year||undefined,score:Object.fromEntries(Object.entries(r.score).map(([k,v])=>[k,Math.round(v*100)/100]))}));
  return {...ScanCore.decide(ranked),online}}
 
@@ -75,10 +75,10 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true,known=[]}={}
  const reread=async()=>{checked=true;onStatus('Reading Hebrew text…');const s=performance.now();try{lines=await hebrew(canvas,lines.map(l=>l)).catch(()=>lines)}finally{lap('hebrew',s)}};
  const raw=lines;if(engine==='paddle'&&looksHebrew(lines))await reread();if(!alive())return done({kind:'cancelled'});
  const textOf=()=>tidy(lines).map(l=>l.text.trim()).join('\n'),rawText=raw.map(l=>l.text).join('\n'),printed=isbnFromText(rawText),isbn=printed.length===13||/isbn/i.test(rawText)?printed:'';if(isbn)return done({kind:'isbn',isbn,fromText:true});
- const identify=async()=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace,{width:canvas.width,height:canvas.height});lap('catalogs',s);report.match=trace;return r};
+ const size={width:canvas.width,height:canvas.height},identify=async limit=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace,size,limit);lap('catalogs',s);report.match=trace;return r};
  let result=await identify();if(!alive())return done({kind:'cancelled'});
  /* A second reading only when the first did not settle it. */
- if(result.status==='none'){if(engine==='paddle'&&!checked&&lines.some(unsure)){await reread();if(alive()&&lines.some(l=>l.engine==='heb'))result=await identify()}else if(engine==='tesseract'){lines=[...lines,...await oldOCR(canvas,true).catch(()=>[])];if(alive())result=await identify()}}
+ if(result.status==='none'){if(engine==='paddle'&&!checked&&lines.some(unsure)){await reread();if(alive()&&ScanCore.evidence(tidy(lines),size).hebrew)result=await identify(2000)}else if(engine==='tesseract'){lines=[...lines,...await oldOCR(canvas,true).catch(()=>[])];if(alive())result=await identify()}}
  if(!alive())return done({kind:'cancelled'});
  if(result.status!=='match'){const again=ScanCore.recallWords(known,textOf());if(again){report.known='words';result={...result,status:result.status==='none'?'known':result.status,best:result.best||{book:again},alternatives:[{book:again},...result.alternatives.filter(r=>r.book.title!==again.title)].slice(0,5)}}}
  report.lines=tidy(lines).map(l=>({text:l.text,confidence:Math.round(l.confidence),engine:l.engine||engine,box:[l.bbox.x0,l.bbox.y0,l.bbox.x1,l.bbox.y1].map(Math.round)}));report.canvas=[canvas.width,canvas.height];report.status=result.status;
