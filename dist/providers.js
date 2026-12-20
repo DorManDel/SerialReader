@@ -83,7 +83,7 @@ function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean)
 /* Three steps, stopping at the first that finds a Hebrew title:
    one printed line as title and another as author; a title line alone; any two words. Mixed together, the last two bury the first. */
 function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)).slice(0,6)).filter(r=>r.length).slice(0,4),all=(f,r)=>r.map(w=>'alma.'+f+'='+w).join(' and '),BK=' and alma.mms_material_type=BK',pairs=[],alone=[];
- L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)alone.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)pairs.push('('+all('title',a)+' and '+all('creator',b)+')')})});
+ L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1){alone.push('('+all('title',a)+')');/* One misread word in a long title: the same title with each word left out in turn. */if(i<2&&a.length>3)a.forEach((_,k)=>alone.push('('+all('title',a.filter((_,n)=>n!==k))+')'))}L.forEach((b,j)=>{if(i!==j&&b.length<4)pairs.push('('+all('title',a)+' and '+all('creator',b)+')')})});
  return [pairs,alone].filter(x=>x.length).map(x=>'('+x.join(' or ')+')'+BK)}
 /* A printed name as author, and any strong word in the title: finds the book when part of the title was misread. */
 const nliNames=(rows,words)=>rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w))).filter(r=>r.length>1&&r.length<4&&!r.some(w=>ScanCore.isStop(w))).slice(0,3).map(r=>{const T=words.map(word).filter(w=>!r.includes(w)).slice(0,6);return T.length?'('+r.map(w=>'alma.creator='+w).join(' and ')+' and ('+T.map(w=>'alma.title='+w).join(' or ')+'))':''}).filter(Boolean);
