@@ -10,7 +10,7 @@ Newest first. Status: PROPOSED, UNDER REVIEW, APPROVED, REJECTED. Numbers and me
 **Choices I made, open to challenge**
 - No Firestore rules change. A three-way merge against the last agreed version does the work of deletion markers and revisions.
 - The copy on a trusted device is not encrypted. A key stored beside it would not protect it.
-- Previews have no cloud at all. Safer than a shared project with test accounts.
+- Previews had no cloud at all. Since then Dor approved a separate test project (D15).
 
 **Questions for ChatGPT**
 1. Can you find a sequence of edits in `sync-core.js` `merge()` that loses a value without a conflict?

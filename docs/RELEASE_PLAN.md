@@ -21,7 +21,7 @@ Review order, each PR against the one before it: #2 Firebase, #3 scanner fix, #4
 | Library screens unchanged (D12) | Pass: pixel comparison with the R0.6.4 build at three sizes | Dor's review |
 
 ## Preview
-Expected addresses once the branch is allowed in Cloudflare: https://feature-r07-production-readiness.serialreader.pages.dev/ and `/scanner-lab.html`. Not live yet. Check there: the sync label says "Test preview, local only", the library is empty or demo, and the Lab reports version 0.8.1.
+Live at https://feature-r07-production-readi.serialreader.pages.dev/ and `/scanner-lab.html`. Cloudflare cuts branch addresses to 28 characters, which is why the name ends early. Setup and test steps: QA_ENVIRONMENT.md.
 
 ## Deploy
 1. Backups in docs/RECOVERY.md are done. All live gates above are checked or waived in writing by Dor.

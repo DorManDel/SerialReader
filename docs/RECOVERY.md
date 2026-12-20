@@ -7,6 +7,7 @@
 | Production design | `docs/recovery/2026-12-20/*.jpg`, demo books only | Captured from the verified files at 1440, 768 and 390 px |
 | Scanner Lab R0.6.6 | `labs/scanner/archive/` | SHA-256 0be6af3f... unchanged |
 | R0.7 before the sync rewrite | branch `checkpoint/2026-12-20-r07-before-sync` = `2523583` | Commit recorded |
+| R0.7 before the QA project | branch `checkpoint/2026-12-20-r07-before-qa` = `f6fad4f` | Commit recorded |
 | Private library (Firestore) | **No backup made by Claude** | Needs Dor: see "Your library" below |
 
 Checkpoints are branches because Claude's environment cannot push tags. Do not commit to them.
@@ -33,7 +34,7 @@ Importing shows what is new, unchanged and different before anything happens. Ex
 `tests/durability.py` and `tests/covers.py` prove this with invented data only.
 
 ## Configuration to keep (no secrets)
-- Cloudflare Pages project `serialreader`: production branch `main`, output `dist`, no build command, preview branches limited to `feature/r06-firebase-sync`.
+- Cloudflare Pages project `serialreader`: production branch `main`, output `dist`, no build command, preview branches limited to `feature/r06-firebase-sync` and `feature/r07-production-readiness`.
 - Firebase project `serialreader-15f6e`, Spark plan, Firestore in me-west1, Google sign-in, invite list in `members/{uid}`. Rules: `firestore.rules`.
 
 ## Rollback
@@ -47,3 +48,6 @@ Cloud accounts see only local books after a rollback to R0.5, which has no sign-
 ## Before production
 - [ ] JSON backup by each signed-in account, opened once to confirm it lists the books
 - [ ] Release checklist in docs/RELEASE_PLAN.md
+
+## QA project
+`serialreader-qa` holds invented books only, so it has no backup. To rebuild it, follow QA_ENVIRONMENT.md and import `tests/fixtures/qa-library-a.json` and `-b.json`. To stop all cloud use in previews, empty the `qa` block in `dist/firebase-config.js`: previews then run locally. Production is not involved in either step.

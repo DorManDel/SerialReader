@@ -20,7 +20,9 @@ Only Dor moves an item to APPROVED. Arguments and evidence live in docs/agents/E
 - P10: Offline changes are durable and sync by themselves, also after the page closes or the device restarts. Built.
 - P11: The National Library of Israel stays experimental, subject to verified terms, and off in production until approved.
 - P12: Functional and accessibility fixes, without redesign. Built, see AUDIT_2026-12-20.md.
-- Cloudflare Preview for `feature/r07-production-readiness` only. Waiting for the dashboard setting.
+- Cloudflare Preview for `feature/r07-production-readiness`. Live, see QA_ENVIRONMENT.md.
+- D15: A separate Firebase project for tests, `serialreader-qa`, free Spark plan only.
+- D16: The reading goal box in the side menu can be shown or hidden in Settings. Hidden by default. The choice belongs to the device and is not synced, so the Firestore rules do not change.
 - Reading progress controls: number, slider, wheel and +/-, kept equal. Built.
 - Series management and quotes move to the release after this one. They stay in the backlog.
 

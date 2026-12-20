@@ -92,7 +92,8 @@ function restoreSettings(d){const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;i
    Holds: books, goal, themes, view, custom covers, confirmed scans, and open choices between two versions. */
 const BACKUP={format:'serialreader-backup',version:2};
 async function checksum(x){const b=new TextEncoder().encode(JSON.stringify(x));return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(n=>n.toString(16).padStart(2,'0')).join('')}
-async function buildBackup(){const {logs,dev,demo:isDemo,savedAt,exportedAt,...library}=state,cloud=window.serialCloud?.snapshot?.()||{pending:0,conflicts:[]};const data={...library,customCovers:await Covers.exportAll(state.books),scans:feedback(),openChoices:cloud.conflicts};
+async function buildBackup(){const {logs,dev,demo:isDemo,savedAt,exportedAt,...library}=state,cloud=window.serialCloud?.snapshot?.()||{pending:0,conflicts:[]};/* A copy, so an edit during the export cannot make the checksum wrong. */
+ const data={...structuredClone(library),customCovers:await Covers.exportAll(state.books),scans:feedback(),openChoices:cloud.conflicts};
  return {...BACKUP,createdAt:new Date().toISOString(),contents:{books:state.books.length,customCovers:Object.keys(data.customCovers).length,confirmedScans:data.scans.length,waitingChanges:cloud.pending},checksum:await checksum(data),...data}}
 async function exportBackup(){const reopen=dialogMode==='data';try{const b=await buildBackup();download('serialreader-backup-'+b.createdAt.replace(/[:.]/g,'-')+'.json',JSON.stringify(b,null,2),'application/json');if(reopen)dataDialog();return true}catch(e){notify('Backup failed: '+e.message);return false}}
 async function readBackup(p){if(p.format!==undefined||p.version!==undefined){if(p.format!==BACKUP.format)throw Error('This is not a SerialReader backup');if(!(p.version>=1&&p.version<=BACKUP.version))throw Error('This backup was made by a newer version of SerialReader')}
