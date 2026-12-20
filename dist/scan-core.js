@@ -67,7 +67,8 @@ function rank(books,ev){
 }
 /* A match needs title and author evidence and a clear lead over the next work. A title alone is only offered as an option:
    covers advertise other books ("includes an excerpt from…"). */
-const plausible=r=>r.score.title>=.5&&r.score.total>=.45&&(r.score.author>=.6||r.score.explained>=.4||(r.score.prominent>=.45&&tokens(r.book.title).length>1));
+/* Half the title is enough to offer an option, or less when the author is certain. */
+const plausible=r=>(r.score.title>=.5||(r.score.title>=.35&&r.score.author>=.9&&r.score.prominent>=.25))&&r.score.total>=.45&&(r.score.author>=.6||r.score.explained>=.4||(r.score.prominent>=.45&&tokens(r.book.title).length>1));
 function decide(ranked){
  const a=ranked[0],b=ranked[1];if(!a||!plausible(a))return {status:'none',best:null,alternatives:[]};
  const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
