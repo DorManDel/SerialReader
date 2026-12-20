@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#1f2933"><title>Scanner Lab</title><link rel="icon" type="image/png" href="icon-32.png">
+<style>
+:root{font-family:system-ui,sans-serif;color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--ink:#1f2933;--mut:#5b6875;--line:#d5dce3;--go:#0b6e6e}
+@media(prefers-color-scheme:dark){:root{--bg:#12171c;--card:#1b2229;--ink:#e8edf2;--mut:#9fb0bf;--line:#32404c;--go:#3fb6b0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}main{max-width:720px;margin:auto;padding:16px 14px calc(90px + env(safe-area-inset-bottom))}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 8px}p{margin:6px 0 12px;color:var(--mut);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}input[type=text]{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}label{font-size:14px;display:block}
+.bar{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}button{font:inherit;font-weight:600;min-height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}button.go{background:var(--go);border-color:var(--go);color:#fff;flex:1;max-width:260px}button:disabled{opacity:.5}
+canvas{max-width:100%;height:auto;border-radius:8px;display:block}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:start;padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.v{font-size:19px;font-weight:700}.wrap{overflow-x:auto}.row{display:flex;gap:8px;flex-wrap:wrap}a{color:var(--go)}
+</style></head><body><main>
+<h1>Scanner Lab</h1><p>Same engine as the app. It never writes to your library, and photos stay on this device. Only recognized words or an ISBN are sent to the catalogs.</p>
+<section><label>Expected title (optional, for scoring)<input type="text" id="expected" dir="auto" autocomplete="off"></label></section>
+<section id="now"><h2>Result</h2><div id="status" role="status">Take a photo or choose one or more images.</div><div id="out"></div></section>
+<section><h2>This session</h2><div class="wrap"><table id="log"><thead><tr><th>#</th><th>Result</th><th>Expected</th><th>Time</th></tr></thead><tbody></tbody></table></div><div class="row" style="margin-top:12px"><button id="share" disabled>Share report</button><button id="save" disabled>Download report</button><button id="fix">Export app corrections</button></div><p style="margin-bottom:0">Reports hold text, scores, timings and the browser version. They never include the photo.</p></section>
+<p><a href="./">Back to SerialReader</a> · Engine <span id="ver"></span></p>
+</main><div class="bar"><button class="go" id="shoot">Take photo</button><button id="pick">Choose images</button></div>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden><input type="file" id="files" accept="image/*" multiple hidden>
+<script src="scan-core.js"></script><script src="ocr-paddle.js"></script><script src="scanner.js"></script><script src="scanner-lab.js"></script></body></html>
