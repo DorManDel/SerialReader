@@ -22,7 +22,10 @@ function syncRender(){if(!receivedBooks||!receivedPrefs||!booksMeta||!prefsMeta)
  view=state.view;sort=state.sort;rebuildIndex();setTheme();render();repaint();
  if(dialogMode==='data')dataDialog();
 }
-async function handleUser(user){detach();const token=epoch;currentUser=user;if(!user){localMode();return}
+async function handleUser(user){
+ // First report after loading, nobody signed in: already in local mode, so keep whatever the reader has open.
+ if(!user&&!currentUser&&phase==='local'){repaint();return}
+ detach();const token=epoch;currentUser=user;if(!user){localMode();return}
  const keepData=dialogMode==='data';phase='loading';closeDialog();replaceLibrary(core.defaults());if(keepData)dataDialog();
  try{
   const member=await sdk.getDocFromServer(sdk.doc(db,'members',user.uid));if(token!==epoch)return;
