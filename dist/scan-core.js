@@ -4,43 +4,49 @@
 (root=>{
 const FINALS={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
 const STOP=new Set('the a an of and or in on to for by with from at is it not no be as my i you he she we his her של את על עם לא כל זה או גם הוא היא אל'.split(' '));
-const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sell|new york times|winner of|prize|novel by|^a novel$|million copies|authors? of|major motion|דאנאקוד|דנא.?קוד|רב[ -]?מכר|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
+const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sel|new ?york|^times$|winner ?of|motion ?picture|copies ?sold|book ?club|large ?print|^an? ?(novel|memoir)\b|novel ?by|prize|novel by|^a novel$|million copies|\bauthors? ?o[ft]|^author|excerpt|major motion|דאנאקוד|דנא.?קוד|רב[ -]?מכר|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
 /* Summaries and study guides repeat the title and author of the real book. */
 const DERIVED=/\b(summary|summaries|study guide|analysis|workbook|classicnotes|sparknotes|cliffsnotes|conversation starters|supersummary|trivia)\b/i;
 const norm=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/['’׳"״`]/g,'').replace(/[ךםןףץ]/g,c=>FINALS[c]).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+/* OCR often drops spaces; a change of case is a safe place to cut. */
+const uncase=s=>String(s||'').replace(/(\p{Ll}{2})(\p{Lu}\p{L}{2})/gu,'$1 $2');
 const tokens=s=>norm(s).split(' ').filter(Boolean);
 function distance(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=r}return p[b.length]}
 /* Short words must match exactly; one or two OCR slips are tolerated only in longer ones. */
 function wordSim(a,b){if(a===b)return 1;const n=Math.max(a.length,b.length);if(n<4||Math.abs(a.length-b.length)>2)return 0;const s=1-distance(a,b)/n;return s>=.7?s:0}
 function evidence(lines){
  const size=b=>Math.max(1,(b?.y1||0)-(b?.y0||0)),readable=t=>/\p{L}{2}/u.test(t)||/^\d{2,4}$/.test(t);
- const rows=(lines||[]).map(l=>({text:String(l.text||'').trim(),parts:(l.words?.length?l.words:[l]).map(w=>({text:String(w.text||''),confidence:Number(w.confidence)||0,height:size(w.bbox)})).filter(w=>w.confidence>=25&&readable(w.text.trim()))})).filter(l=>l.parts.length&&!NOISE.test(l.text));
+ const rows=(lines||[]).map(l=>({...l,text:uncase(l.text).trim()})).map(l=>({text:l.text,parts:(l.words?.length?l.words:[l]).map(w=>({text:String(w.text||''),confidence:Number(w.confidence)||0,height:size(w.bbox)})).filter(w=>w.confidence>=25&&readable(w.text.trim()))})).filter(l=>l.parts.length&&!NOISE.test(l.text));
  /* Size is measured per word: one junk glyph can inflate a whole line and make small print look like a title. */
  const max=Math.max(1,...rows.flatMap(r=>r.parts).filter(w=>/\p{L}{3}|^\d{2,4}$/u.test(w.text)).map(w=>w.height)),words=new Map();
- for(const r of rows)for(const p of r.parts)for(const t of tokens(p.text))if(t.length>=2){const w=Math.min(1,p.height/max)*(p.confidence/100);if(w>(words.get(t)||0))words.set(t,w)}
- const list=[...words].map(([text,weight])=>({text,weight})).sort((a,b)=>b.weight-a.weight);
+ for(const r of rows)for(const p of r.parts)for(const t of tokens(p.text))if(t.length>=2){const w=Math.min(1,p.height/max)*(p.confidence/100);if(w>(words.get(t)?.weight||0))words.set(t,{weight:w,raw:p.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).find(x=>norm(x)===t)?.replace(/["״]/g,'')||t})}
+ /* Whole lines without spaces, to find words that OCR glued together. */
+ const glued=rows.map(r=>({text:tokens(r.text).join(''),weight:Math.max(...r.parts.map(p=>Math.min(1,p.height/max)*p.confidence/100))})).filter(g=>g.text.length>=6);
+ const list=[...words].map(([text,v])=>({text,...v})).sort((a,b)=>b.weight-a.weight);
  /* Hebrew + English OCR invents words in the other script; keep the dominant script for queries. */
  const hebrew=w=>/\p{Script=Hebrew}/u.test(w.text),sum=f=>list.filter(f).reduce((n,w)=>n+w.weight*w.text.length,0),he=sum(hebrew),en=sum(w=>!hebrew(w)),main=he>en*2?hebrew:en>he*2?w=>!hebrew(w):()=>true;
- return {rows,words:list,main:list.filter(main)};
+ return {rows,words:list,glued,main:list.filter(main)};
 }
 /* At most two catalog queries. OR tolerates misread words: Open Library returns nothing when a single AND term is wrong. */
 function queries(ev){
  const strong=ev.main.filter(w=>w.text.length>=3&&!STOP.has(w.text)).slice(0,6).map(w=>w.text),all=ev.main.slice(0,5).map(w=>w.text),out=[];
- const raw=new Map();for(const r of ev.rows)for(const w of r.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u)){const k=norm(w);if(k&&!raw.has(k))raw.set(k,w.replace(/["״]/g,''))}
+ const raw=new Map(ev.words.map(w=>[w.text,w.raw]));
  const join=list=>list.map(t=>raw.get(t)||t).join(' OR ');
  if(strong.length)out.push(join(strong));else if(all.length)out.push(join(all));
  const top=strong.slice(0,3);if(top.length>1&&strong.length>3)out.push(join(top));
  return [...new Set(out)].slice(0,2);
 }
-function prominence(list,ev){const hits=list.filter(t=>!STOP.has(t)||list.length===1).map(t=>Math.max(0,...ev.words.filter(e=>wordSim(t,e.text)).map(e=>e.weight)));return hits.length?hits.reduce((a,b)=>a+b,0)/hits.length:0}
-function coverage(list,ev){let sum=0,total=0;for(const t of list){const w=STOP.has(t)?.3:Math.min(t.length,8);total+=w;let best=0;for(const e of ev.words){const s=wordSim(t,e.text);if(s>best)best=s}sum+=w*best}return total?sum/total:0}
+/* Best reading of one word anywhere on the cover: a similar word, or the exact word inside a glued line. */
+function found(t,ev){let best={sim:0,weight:0};for(const e of ev.words){const s=wordSim(t,e.text);if(s>best.sim||(s===best.sim&&s&&e.weight>best.weight))best={sim:s,weight:e.weight}}if(best.sim<1)for(const g of ev.glued||[])if(g.text!==t&&(t.length>=4?g.text.includes(t):t.length===3&&(g.text.startsWith(t)||g.text.endsWith(t)))&&(best.sim<.95||g.weight>best.weight))best={sim:.95,weight:g.weight};return best}
+function prominence(list,ev){const hits=list.filter(t=>!STOP.has(t)||list.length===1).map(t=>found(t,ev).weight);return hits.length?hits.reduce((a,b)=>a+b,0)/hits.length:0}
+function coverage(list,ev){let sum=0,total=0;for(const t of list){const w=STOP.has(t)?.3:Math.min(t.length,8);total+=w;sum+=w*found(t,ev).sim}return total?sum/total:0}
 function score(book,ev){
  const full=tokens(book.title),core=tokens(String(book.title||'').split(/[:(–]| - /)[0]),names=String(book.author||'').split(',').map(tokens).filter(n=>n.length);
  const title=Math.max(coverage(full,ev),core.length?coverage(core,ev):0);
  /* A word already used for the title does not also count as author evidence. */
  const author=Math.max(0,...names.map(n=>coverage(n.filter(t=>t.length>1&&!core.includes(t)),ev)));
  const known=[...full,...names.flat()];let seen=0,total=0;
- for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>wordSim(k,e.text)))}
+ for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>k.length>=4&&e.text.length>=7&&e.text.includes(k)?.95:wordSim(k,e.text)))}
  const explained=total?seen/total:0;
  const prominent=prominence(core,ev);
  /* Text in small print is usually another book by the same author. */

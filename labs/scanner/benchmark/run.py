@@ -25,10 +25,11 @@ def route(r):
         return r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG=null;') if 'firebase-config' in u else r.continue_()
     cors={'access-control-allow-origin':'*'}
     if u.startswith('https://openlibrary.org/search.json'):return r.fulfill(json=search(urlparse(u).query),headers=cors)
+    if u.startswith('https://nli.alma'):return r.fulfill(body='<searchRetrieveResponse/>',headers=cors)
     if u.startswith('https://www.googleapis.com/'):return r.fulfill(status=429,json={'error':{'code':429}},headers=cors)
     m=re.match(r'https://cdn\.jsdelivr\.net/npm/((?:@[^/]+/)?[^/@]+)(?:@[\d.]+)?/(.+)',u)
     f=mods/m[1]/m[2] if m else None
-    return r.fulfill(path=str(f),headers=cors) if f and f.is_file() else r.abort()
+    return r.fulfill(path=str(f),headers=cors,content_type={'.wasm':'application/wasm','.js':'text/javascript','.mjs':'text/javascript'}.get(f.suffix,'application/octet-stream')) if f and f.is_file() else r.abort()
 rows=[]
 with sync_playwright() as pw:
     br=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
