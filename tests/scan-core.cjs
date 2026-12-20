@@ -24,6 +24,11 @@ const word=(text,h,confidence=90)=>({text,confidence,bbox:{y0:0,y1:h}}),small=t=
 assert.notEqual(run([line('YANAGIHARA',63,35),{...line('A for THE PEOPLE IN THE TREES',29),words:[word('A',29),word('for',24,30),...small('THE PEOPLE IN THE TREES')]}],[{title:'The People in the Trees',author:'Hanya Yanagihara'}]).status,'match');
 assert.notEqual(run([line('Sap',80),line('Humankind',30)],[{title:'SAP',author:'SAP'}]).status,'match');
 const badge=run([line("Someone Else's Shoes",12)],[{title:"Someone Else's Shoes",author:'Jojo Moyes'}]);assert.equal(badge.status,'ambiguous');assert.equal(badge.alternatives.length,1);
+// Glued words from OCR without spaces; the same Hebrew book under a Latin author name; publisher series lines.
+r=run([line('GONEGIRL',26),line('GILLIAN',37),line('FLYNN',35)],[{title:'Gone Girl',author:'Gillian Flynn'},{title:'Sharp Objects',author:'Gillian Flynn'}]);assert.equal(r.status,'match');
+r=run([line('מאיר שלו'),line('עשו')],[{title:'עשו',author:'Meir Shalev'},{title:'עשו',author:'מאיר שלו'}]);assert.equal(r.status,'match');assert.equal(r.best.book.author,'מאיר שלו');
+assert.ok(!S.evidence([line('הספריה החדשה'),line('רומן רוסי')]).words.some(w=>w.text==='החדשה'));
+r=run([line('דויד גרוסמן'),line('סוס אחד')],[{title:'סוס אחד נכנס לבר',author:'דויד גרוסמן'},{title:'עיין ערך אהבה',author:'דויד גרוסמן'}]);assert.equal(r.status,'ambiguous');assert.equal(r.alternatives.length,1);
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
