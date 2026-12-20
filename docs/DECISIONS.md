@@ -13,6 +13,9 @@ Only Dor moves an item to APPROVED. Arguments and evidence live in docs/agents/E
 - D10: Custom cover persistence is local-first. Gallery/camera covers can be selected, edited, replaced or removed. Automatic catalog cover suggestions and manual HTTPS URL remain supported. Private cross-device cover sync is a follow-up only after zero-cost feasibility, consent and security validation; preserve manual overrides. Book metadata sync must not depend on custom cover upload.
 - D11: Recognition presents the best candidate and its cover for one-tap explicit confirmation before any library write, even for strong matches. Ambiguous results offer alternatives or manual input. Scanner Lab never writes to the library.
 
+- D12: Preserve the existing SerialReader visual design. No redesign, theme, typography, colors, branding, navigation or layout changes without Dor's explicit approval. Functional fixes and new features must reuse existing patterns where practical; flag any necessary visible change for review. Mobile scanner diagnostics may be developed independently without redesigning the production app.
+- D13: Audit the actual production site and latest preview end-to-end before release. Prioritize scanner reliability and a testable preview, then implement and verify approved cover and sync features; record reproducible defects, severity, evidence, fixes and remaining blockers. Resolve native Jira access in parallel using least privilege and independent DEH-1 read verification, without delaying scanner work. Track progress in DEH-29 and connectivity in DEH-7.
+
 These decisions do not approve merging PR #2 or #3, paid services, external photo uploads, the exact release route, or remaining P1-P8 proposals.
 
 ## PROPOSED, waiting for Dor
