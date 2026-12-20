@@ -32,8 +32,12 @@ with sync_playwright() as pw:
         if touch:
             pg.locator('#mobile-nav [data-action=settings]').click();pg.locator('#dialog [data-page=favorites]').click();expect(pg.locator('h1')).to_have_text('Favorites');expect(pg.locator('#dialog')).not_to_be_visible();expect(pg.locator('.book-card')).to_have_count(1)
             small=pg.evaluate("""()=>[...document.querySelectorAll('.iconbtn,.favorite,.add-btn')].filter(e=>e.offsetParent).filter(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return !e.contains(document.elementFromPoint(x,y-21))||!e.contains(document.elementFromPoint(x,y+21))}).map(e=>e.className)""");assert not small,small
-        pg.locator('[data-action=settings]:visible').click();pg.locator('#dialog [data-action=goal]').click()
+        pg.locator('[data-action=settings]:visible').click();
+        box=pg.locator('.mini-goal');expect(box).to_be_hidden()
+        pg.locator('#show-goal').check();pg.reload();expect(box).to_be_visible() if not touch else expect(box).to_be_hidden()
+        if not touch:assert pg.evaluate("document.querySelector('.sidebar').scrollHeight<=innerHeight+1"),'the side menu still fits'
+        pg.locator('[data-action=settings]:visible').click();pg.locator('#show-goal').uncheck();expect(box).to_be_hidden();pg.locator('#dialog [data-action=goal]').click()
         pg.locator('[name=goal]').fill('30');pg.locator('#goal-form [type=submit]').click();assert pg.evaluate("JSON.parse(localStorage.getItem('reading-atlas-r03-v1')).goal")==30;assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1') and not errors,errors
-        print(f'PASS: {w}px reading goal can be edited'+(', favorites and 44px targets on phones' if touch else ''));cx.close()
+        print(f'PASS: {w}px reading goal can be edited, and shown or hidden from Settings'+(', favorites and 44px targets on phones' if touch else ''));cx.close()
     br.close()
 srv.shutdown()

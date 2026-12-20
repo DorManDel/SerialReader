@@ -26,3 +26,5 @@ main{max-width:1600px;margin:auto;padding:35px 34px 80px}.page-head{display:flex
 .phone-only{display:none}@media(max-width:800px){.phone-only{display:block}}
 /* Touch: a 44px target around small buttons, without changing how they look */
 @media(pointer:coarse){.iconbtn,.favorite,.view-toggle button,.star-picker button,.add-btn{position:relative}.favorite{position:absolute}.iconbtn::after,.favorite::after,.add-btn::after{content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}.view-toggle button::after,.star-picker button::after{content:"";position:absolute;inset:-6px 0}}
+/* D16: shown only when chosen in Settings */
+.show-goal .mini-goal{display:block}

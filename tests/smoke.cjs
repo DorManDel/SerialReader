@@ -49,7 +49,7 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  for(const i of m.icons){const p=fs.readFileSync(path.join(root,i.src));assert.equal(p.readUInt32BE(16),Number(i.sizes.split('x')[0]));assert.equal(p.readUInt32BE(20),Number(i.sizes.split('x')[1]));}
  for(const f of ['index.html','style.css','app.js','intake.js','pwa.js','sw.js','portrait-logo.webp','icon-180.png','icon-32.png'])assert.ok(fs.statSync(path.join(root,f)).size>0);
  for(const f of ['env.js','app.js','scan-core.js','providers.js','covers.js','scanner-lab.js','ocr-paddle.js','scanner.js','intake.js','pwa.js','sw.js','sync-core.js','cloud-sync.js','firebase-config.js'])new vm.Script(read(f));
- const configContext=vm.createContext({window:{}});
+ const configContext=vm.createContext({window:{SERIALREADER_ENV:{backend:'production'}}});
  vm.runInContext(read('firebase-config.js'),configContext);
  const config=configContext.window.SERIALREADER_FIREBASE_CONFIG;
  assert.equal(config.projectId,'serialreader-15f6e');
@@ -58,9 +58,15 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  assert.ok(/^1:\d+:web:[a-f0-9]+$/.test(config.appId));
  assert.equal(config.appId.split(':')[1],config.messagingSenderId);
  assert.deepEqual(Object.keys(config).sort(),['apiKey','appId','authDomain','messagingSenderId','projectId','storageBucket'].sort());
- for(const [host,cloud,nli] of [['serialreader.pages.dev',true,false],['feature-r07-production-readiness.serialreader.pages.dev',false,true],['abc123.serialreader.pages.dev',false,true],['localhost',false,true],['evil-serialreader.pages.dev',false,false],['example.com',false,false]]){
-  const c=vm.createContext({window:{location:{hostname:host}}});vm.runInContext(read('env.js'),c);vm.runInContext(read('firebase-config.js'),c);
-  assert.equal(!!c.window.SERIALREADER_FIREBASE_CONFIG,cloud,host);assert.equal(c.window.SERIALREADER_ENV.nli,nli,host);}
+ const PROD='serialreader-15f6e',pick=(host,source=read('firebase-config.js'),env=read('env.js'))=>{const c=vm.createContext({window:{location:{hostname:host}}});if(env)vm.runInContext(env,c);vm.runInContext(source,c);return c.window};
+ for(const [host,project,nli] of [['serialreader.pages.dev',PROD,false],['feature-r06-firebase-sync.serialreader.pages.dev',PROD,true],['feature-r07-production-readi.serialreader.pages.dev','serialreader-qa',true],['abc123.serialreader.pages.dev','serialreader-qa',true],['localhost',undefined,true],['evil-serialreader.pages.dev',undefined,false],['serialreader.pages.dev.example.com',undefined,false],['example.com',undefined,false]]){
+  const w=pick(host);assert.equal(w.SERIALREADER_FIREBASE_CONFIG?.projectId,project,host);assert.equal(w.SERIALREADER_ENV.nli,nli,host);}
+ // QA setup missing, emptied, or pointed at production by mistake: a preview gets no cloud at all. Same when env.js did not load.
+ const preview='feature-r07-production-readi.serialreader.pages.dev',config_=read('firebase-config.js');
+ for(const broken of [config_.replace(/const qa = \{[^}]*\}/,'const qa = {}'),config_.replace('"projectId": "serialreader-qa"','"projectId": "'+PROD+'"')]){assert.notEqual(broken,config_);assert.equal(pick(preview,broken).SERIALREADER_FIREBASE_CONFIG,null);}
+ assert.equal(pick(preview,config_,'').SERIALREADER_FIREBASE_CONFIG,null);
+ // Nothing from one project inside the other.
+ const a=pick('serialreader.pages.dev').SERIALREADER_FIREBASE_CONFIG,b=pick(preview).SERIALREADER_FIREBASE_CONFIG;for(const k of Object.keys(a))assert.notEqual(a[k],b[k],k);
  console.log('PASS: previews cannot reach the real Firebase project; National Library off in production');
  console.log('PASS: public Firebase client configuration and cloud script syntax');
  assert.ok(read('index.html').includes('manifest.webmanifest'));
