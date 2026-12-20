@@ -8,6 +8,13 @@ Only Dor moves an item to APPROVED. Arguments and evidence live in docs/agents/E
 - Extraction of the scanner into a reusable component after it is reliable.
 - Claude and ChatGPT as independent partners with shared, in-repository records.
 
+## APPROVED | Dor | 2026-12-20
+- D9: First usable production release includes reliable scanner, cover management and Firebase synchronization, after acceptance tests and explicit release approval.
+- D10: Custom cover persistence is local-first. Gallery/camera covers can be selected, edited, replaced or removed. Automatic catalog cover suggestions and manual HTTPS URL remain supported. Private cross-device cover sync is a follow-up only after zero-cost feasibility, consent and security validation; preserve manual overrides. Book metadata sync must not depend on custom cover upload.
+- D11: Recognition presents the best candidate and its cover for one-tap explicit confirmation before any library write, even for strong matches. Ambiguous results offer alternatives or manual input. Scanner Lab never writes to the library.
+
+These decisions do not approve merging PR #2 or #3, paid services, external photo uploads, the exact release route, or remaining P1-P8 proposals.
+
 ## PROPOSED, waiting for Dor
 | ID | Proposal | By |
 |---|---|---|
