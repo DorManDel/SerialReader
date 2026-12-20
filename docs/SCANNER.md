@@ -85,6 +85,8 @@ Right first result out of 18, in brackets confident and right. No confident wron
 | Several at once | 14 (9) | 14 (11) |
 | Unusual lettering | 14 (12) | 13 (12) |
 
+Two conditions lost one picture each (turned, unusual lettering). Low light and perspective gained.
+
 ## Results for 0.8.1, 2026-12-20
 ### Difficult photos, same 20 pictures for every version
 Synthetic covers (10 English, 10 Hebrew; 18 in the catalog, 2 not), frozen catalog, `make_covers.py` and `run.py`. Right first result out of 18, and in brackets confident suggestions that were right:
