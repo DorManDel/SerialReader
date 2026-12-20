@@ -40,7 +40,7 @@ for(const f of ['scan-core.js','scanner.js'])vm.runInContext(read(f),ctx);Object
  assert.equal(cameraCtx.document.nodes['[data-sr=start-camera]'].hidden,false);
  const marc='<record xmlns="x"><leader>01884nam a2200229 a 4500</leader><controlfield tag="001">990000123</controlfield><datafield tag="020"><subfield code="a">9655172740</subfield></datafield><datafield tag="100"><subfield code="a">נבו, אשכול,</subfield></datafield><datafield tag="245"><subfield code="a">ארבעה בתים וגעגוע /</subfield></datafield><datafield tag="300"><subfield code="a">361, [1] עמודים ;</subfield></datafield></record>';
  const il=ctx.window.Scanner.fromNLI(marc+marc.replace('nam','naa'));assert.equal(il.length,1);assert.equal(il[0].title,'ארבעה בתים וגעגוע');assert.equal(il[0].author,'אשכול נבו');assert.equal(il[0].pages,361);assert.equal(il[0].isbn,'9655172740');
- {const q=ctx.window.Scanner.nliLines([['רומן','רוסי'],['מאיר','שלו']]);assert.ok(q.includes('alma.title=רומן and alma.title=רוסי and alma.creator=מאיר and alma.creator=שלו'))}
+ {const q=ctx.window.Scanner.nliLines([['רומן','רוסי'],['מאיר','שלו']]);assert.equal(q.length,2);assert.ok(q[0].includes('alma.title=רומן and alma.title=רוסי and alma.creator=מאיר and alma.creator=שלו'))}
  assert.ok(ctx.window.Scanner.nliPairs(['גרוסמן','מבשורה']).includes('גרוסמן'));
  const m=JSON.parse(read('manifest.webmanifest'));
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
