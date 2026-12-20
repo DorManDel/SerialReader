@@ -30,10 +30,10 @@ function idb(){return opening||=new Promise((ok,no)=>{const r=indexedDB.open('se
 async function getRecord(id){const d=await idb();return new Promise((ok,no)=>{const q=d.transaction('accounts').objectStore('accounts').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>no(q.error)})}
 async function dropRecord(id){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('accounts','readwrite');t.objectStore('accounts').delete(id);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
 /* If another tab wrote in between, its edits are merged in the same transaction, so tabs cannot erase each other. */
-async function writeRecord(){if(!trusted()||phase!=='cloud'||!uid)return;const id=uid,token=epoch,books=mineNow(),prefs=prefsOf(state),open=core.clone(conflicts),d=await idb();
+async function writeRecord(){if(!trusted()||phase!=='cloud'||!uid)return;const id=uid,token=epoch,books=mineNow(),prefs=prefsOf(state),open=core.clone(conflicts),agreed={base,refused:{...refused}},lead=leader,d=await idb();/* Library, agreed version and choices are taken at the same moment: a half-updated copy would hide a conflict after a restart. */
  await new Promise((ok,no)=>{const t=d.transaction('accounts','readwrite'),store=t.objectStore('accounts'),q=store.get(id);let merged=null;q.onsuccess=()=>{const old=q.result,rec={uid:id,version:1,rev:(old?.rev||0)+1,savedAt:new Date().toISOString(),books,prefs,conflicts:open};
    if(old&&seen&&old.rev!==seen.rev){const r=core.merge(seen.books,books,old.books);for(const c of r.conflicts){const b=r.books.find(x=>x.id===c.id);if(b&&c.field[0]!=='*')b[c.field]=c.mine}rec.books=merged=r.books;rec.prefs=core.mergePrefs(seen.prefs,prefs,old.prefs);rec.conflicts=core.addConflicts(old.conflicts||[],open,r.books)}
-   Object.assign(rec,leader||!old?{base,refused}:{base:old.base,refused:old.refused});store.put(rec);if(token===epoch)seen={rev:rec.rev,books:core.clone(rec.books),prefs:core.clone(rec.prefs)}};
+   Object.assign(rec,lead||!old?agreed:{base:old.base,refused:old.refused});store.put(rec);if(token===epoch)seen={rev:rec.rev,books:core.clone(rec.books),prefs:core.clone(rec.prefs)}};
   t.oncomplete=()=>{if(merged&&token===epoch)show(merged,seen.prefs);tabs?.postMessage({uid:id,rev:seen?.rev});ok()};t.onerror=t.onabort=()=>no(t.error)})}
 let queue=Promise.resolve();
 const keep=()=>queue=queue.then(writeRecord).catch(()=>{notify('This device could not store your changes. Keep the page open until Synced, or export a backup.')});
@@ -68,21 +68,21 @@ function reconcile(){if(!remote.books||!remote.prefs)return;const first=phase!==
  base={books:theirs,prefs:server};conflicts=core.addConflicts(conflicts,r.conflicts,r.books);online=true;fresh=true;failed=false;waiting=false;tries=0;phase='cloud';
  show(r.books,prefs);if(first)window.Covers?.reload();if(conflicts.length>had)notify('The same detail was changed on two devices. Choose in Data & sync.');keep();push()}
 async function push(){if(!leader||!online||pushing||waiting||!navigator.onLine||phase!=='cloud')return;const ops=sendable();if(!ops.length){repaint();return}
- pushing=true;fresh=false;const token=epoch;repaint();
- try{for(let i=0;i<ops.length;i+=20){await send(ops.slice(i,i+20),token);if(token!==epoch)return}failed=false;tries=0}
+ pushing=true;fresh=false;const token=epoch,agreed=base;/* The checks must use the version these changes were made against, even if a newer one arrives meanwhile. */repaint();
+ try{for(let i=0;i<ops.length;i+=20){await send(ops.slice(i,i+20),token,agreed);if(token!==epoch)return}failed=false;tries=0}
  catch(e){if(token!==epoch)return;if(e!==STALE){failed=true;later(()=>{waiting=false;push()})}}
  finally{if(token===epoch){pushing=false;/* The listener confirms what was stored; it then sends whatever is left. */waiting=!fresh;repaint();if(!waiting)push();else if(!failed)later(()=>{waiting=false;push()})}}}
 const STALE={};
-async function send(ops,token){const ref=op=>op.type==='prefs'?prefsRef():bookRef(op.id);
+async function send(ops,token,agreed){const ref=op=>op.type==='prefs'?prefsRef():bookRef(op.id);
  try{await sdk.runTransaction(db,async t=>{const docs=await Promise.all(ops.map(op=>t.get(ref(op))));if(token!==epoch)throw STALE;const write=[];
-   ops.forEach((op,i)=>{const d=docs[i],there=d.exists()?d.data():null,old=op.type==='prefs'?base.prefs:base.books.find(b=>b.id===op.id)||{},stamp={...op.data,updatedAt:sdk.serverTimestamp()},moved=k=>!core.same(there[k]??'',old[k]??'')&&!core.same(there[k]??'',op.data[k]??'');
+   ops.forEach((op,i)=>{const d=docs[i],there=d.exists()?d.data():null,old=op.type==='prefs'?agreed.prefs:agreed.books.find(b=>b.id===op.id)||{},stamp={...op.data,updatedAt:sdk.serverTimestamp()},moved=k=>!core.same(there[k]??'',old[k]??'')&&!core.same(there[k]??'',op.data[k]??'');
     if(op.type==='create'){if(!there)write.push(()=>t.set(ref(op),stamp));else if(Object.keys(op.data).some(k=>!core.same(there[k],op.data[k])))throw STALE}
     else if(op.type==='delete'){if(!there)return;const now=core.cleanBook({...there,id:op.id});if(core.bookKeys.some(k=>!core.same(now[k]??'',old[k]??'')))throw STALE;write.push(()=>t.delete(ref(op)))}
     else if(op.type==='prefs'){if(there&&Object.keys(op.data).some(k=>there[k]!==undefined&&moved(k)))throw STALE;write.push(()=>t.set(ref(op),stamp,{merge:true}))}
     else{if(!there||Object.keys(op.data).some(moved))throw STALE;write.push(()=>t.update(ref(op),stamp))}});write.forEach(w=>w())});
   for(const op of ops)delete refused[op.id||'prefs']}
  catch(e){if(token!==epoch||e===STALE)throw STALE;if(!['permission-denied','invalid-argument'].includes(e?.code))throw e;
-  if(ops.length>1){for(const op of ops)await send([op],token);return}
+  if(ops.length>1){for(const op of ops)await send([op],token,agreed);return}
   if(e.code==='permission-denied'&&!await isMember()){if(token===epoch)revoked('Cloud access was removed.');throw STALE}
   refused[ops[0].id||'prefs']=signature(ops[0]);keep();notify('The cloud refused a change'+(book(ops[0].id)?' to '+book(ops[0].id).title:'')+'. It stays on this device.')}}
 

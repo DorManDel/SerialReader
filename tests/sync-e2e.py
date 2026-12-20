@@ -109,7 +109,7 @@ with sync_playwright() as pw:
     # the answer to a write is lost: sending again must not duplicate
     edit(phone,"state.books.push({...state.books[0],id:'dup-check',title:'Once'})");phone.wait_for_timeout(120);cut(c1,phone);saved(phone);phone.close();c1.net['down']=False;c1.set_offline(False);phone=reopen(c1);settled(phone);becomes(laptop,'Once','author','QA');assert len(stored(me))==2
     # two tabs of one profile
-    tab=c1.new_page();tab.add_init_script("window.__who='dor'");tab.goto(base);becomes(tab,'Once','author','QA');edit(tab,"b('Once').notes='from tab two'");becomes(laptop,'Once','notes','from tab two');becomes(phone,'Once','notes','from tab two');edit(phone,"b('Once').rating=3");becomes(tab,'Once','rating',3);tab.close();assert len(stored(me))==2
+    tab=c1.new_page();tab.add_init_script("window.__who='dor'");tab.goto(base);becomes(tab,'Once','author','QA');edit(tab,"b('Once').notes='from tab two'");becomes(laptop,'Once','notes','from tab two');becomes(phone,'Once','notes','from tab two');edit(phone,"b('Once').rating=3");becomes(tab,'Once','rating',3);becomes(laptop,'Once','rating',3);tab.close();assert len(stored(me))==2
     print('PASS: interrupted writes and a second tab create no duplicates and lose nothing')
     edit(laptop,"state.books=state.books.filter(x=>x.title!=='Once')");settled(laptop);phone.wait_for_function("state.books.length===1");settled(phone)
     # a device that is not trusted keeps nothing

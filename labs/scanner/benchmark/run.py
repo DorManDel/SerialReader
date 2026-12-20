@@ -50,7 +50,7 @@ with sync_playwright() as pw:
             except Exception as e:row['error']=str(e)[:200]
             rows.append(row);cx.close()
     br.close()
-srv.shutdown();same=lambda a,b:bool(a and b) and norm(a)==norm(b) or {a,b}=={'1984','Nineteen Eighty-Four'}
+srv.shutdown();bare=lambda t:norm(t)[norm(t)[:1]==['the']:];same=lambda a,b:bool(a and b) and bare(a)==bare(b) or {a,b}=={'1984','Nineteen Eighty-Four'}
 for c in conds:
     R=[r for r in rows if r['cond']==c];K=[r for r in R if r['expect']];U=[r for r in R if not r['expect']]
     print(f"{c}: top-1 {sum(same(r['top'],r['expect']) for r in K)}/{len(K)} | one-tap suggestion {sum(r['status']=='match' and same(r['top'],r['expect']) for r in K)}/{len(K)} | confident but wrong {sum(r['status']=='match' and not same(r['top'],r['expect']) for r in R)} | not-in-catalog abstained {sum(r['status']!='match' and not (r['status']=='manual' and r['top']) for r in U)}/{len(U)} | median {sorted(r.get('ms',0) for r in R)[len(R)//2]} ms")
