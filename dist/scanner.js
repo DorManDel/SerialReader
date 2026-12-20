@@ -4,7 +4,7 @@
    Catalogs live in providers.js, decisions in scan-core.js.
    barcode -> catalog by ISBN; otherwise OCR -> ScanCore evidence -> catalogs by words -> ScanCore decision. */
 (root=>{
-const VERSION='0.9.1',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
+const VERSION='0.9.2',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
 
 /* ---- match cover text with the catalogs, stopping early once a near-perfect match is in ---- */
 async function byWords(lines,trace={},size){const ev=ScanCore.evidence(lines,size);trace.input=ev.kind;if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
@@ -78,7 +78,7 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true,known=[]}={}
  const identify=async()=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace,{width:canvas.width,height:canvas.height});lap('catalogs',s);report.match=trace;return r};
  let result=await identify();if(!alive())return done({kind:'cancelled'});
  /* A second reading only when the first did not settle it. */
- if(result.status==='none'){if(engine==='paddle'&&!checked&&lines.some(unsure)){await reread();if(alive())result=await identify()}else if(engine==='tesseract'){lines=[...lines,...await oldOCR(canvas,true).catch(()=>[])];if(alive())result=await identify()}}
+ if(result.status==='none'){if(engine==='paddle'&&!checked&&lines.some(unsure)){await reread();if(alive()&&lines.some(l=>l.engine==='heb'))result=await identify()}else if(engine==='tesseract'){lines=[...lines,...await oldOCR(canvas,true).catch(()=>[])];if(alive())result=await identify()}}
  if(!alive())return done({kind:'cancelled'});
  if(result.status!=='match'){const again=ScanCore.recallWords(known,textOf());if(again){report.known='words';result={...result,status:result.status==='none'?'known':result.status,best:result.best||{book:again},alternatives:[{book:again},...result.alternatives.filter(r=>r.book.title!==again.title)].slice(0,5)}}}
  report.lines=tidy(lines).map(l=>({text:l.text,confidence:Math.round(l.confidence),engine:l.engine||engine,box:[l.bbox.x0,l.bbox.y0,l.bbox.x1,l.bbox.y1].map(Math.round)}));report.canvas=[canvas.width,canvas.height];report.status=result.status;
