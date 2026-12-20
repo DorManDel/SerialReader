@@ -4,7 +4,7 @@
 (root=>{
 const FINALS={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
 const STOP=new Set('the a an of and or in on to for by with from at is it not no be as my i you he she we his her של את על עם לא כל זה או גם הוא היא אל'.split(' '));
-const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sel|new ?york|^times$|winner ?of|motion ?picture|copies ?sold|book ?club|large ?print|^an? ?(novel|memoir)\b|novel ?by|prize|novel by|^a novel$|million copies|\bauthors? ?o[ft]|^author|excerpt|major motion|דאנאקוד|דנא.?קוד|רב[ -]?מכר|הספרי?י?ה החדשה|הקיבוץ המאוחד|זמורה.?ביתן|ידיעות (אחרונות|ספרים)|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
+const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sel|new ?york|^times$|winner ?of|motion ?picture|copies ?sold|book ?club|large ?print|^an? ?(novel|memoir)\b|novel ?by|prize|novel by|^a novel$|million copies|\bauthors? ?o[ft]|^author|excerpt|major motion|דאנאקוד|דנא.?קוד|רבי?[ -]?ה?מכר|^(מאת )?מחבר[תי]?$|הספרי?י?ה החדשה|הקיבוץ המאוחד|זמורה.?ביתן|ידיעות (אחרונות|ספרים)|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
 /* Summaries and study guides repeat the title and author of the real book. */
 const DERIVED=/\b(summary|summaries|study guide|analysis|workbook|classicnotes|sparknotes|cliffsnotes|conversation starters|supersummary|trivia)\b/i;
 /* Hebrew is spelled with one or two vav/yod; both count as the same word. */
@@ -22,7 +22,7 @@ function wordSim(a,b){if(a===b)return 1;const n=Math.max(a.length,b.length);
  if(Math.abs(a.length-b.length)===1&&n>=4){const [l,s]=a.length>b.length?[a,b]:[b,a];if(PREFIX.test(l)&&l.slice(1)===s)return .9}
  if(n<4||Math.abs(a.length-b.length)>2)return 0;const s=1-distance(a,b)/n;return s>=.7?s:0}
 /* "Bestselling author of" + another title on the next line: that title is an advertisement, also when OCR cuts the first line short. */
-const ADVERT=/\bauth(or?s?)?( ?of)?$/i;
+const ADVERT=/\bauth(or?s?)?( ?of)?$|^(מאת )?מחבר[תי]?( |$)|^ה?רבי? ?ה?מכר/i;
 function adverts(lines){const box=l=>l.bbox||{},size=l=>(box(l).y1||0)-(box(l).y0||0),out=new Set();for(const a of lines)if(ADVERT.test(String(a.text||'').trim()))for(const b of lines)if(b!==a&&size(b)>0&&size(b)<=size(a)*2.2&&box(b).y0>=box(a).y0+size(a)*.5&&box(b).y0-box(a).y1<=size(a)*1.6)out.add(b);return out}
 /* ---- photos of screens: shop pages carry the book twice (cover and page title) among browser bars, buttons and a synopsis ---- */
 const CLOCK=/^\D{0,3}\d{1,2}:\d{2}\b/,URL_=/^(https?:\/\/)?(www\.)?[a-z0-9-]+\.(co\.il|org\.il|com|org|net|co\.uk|io|shop)\b/i,
