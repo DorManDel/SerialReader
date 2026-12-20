@@ -28,6 +28,7 @@ const badge=run([line("Someone Else's Shoes",12)],[{title:"Someone Else's Shoes"
 r=run([line('GONEGIRL',26),line('GILLIAN',37),line('FLYNN',35)],[{title:'Gone Girl',author:'Gillian Flynn'},{title:'Sharp Objects',author:'Gillian Flynn'}]);assert.equal(r.status,'match');
 r=run([line('מאיר שלו'),line('עשו')],[{title:'עשו',author:'Meir Shalev'},{title:'עשו',author:'מאיר שלו'}]);assert.equal(r.status,'match');assert.equal(r.best.book.author,'מאיר שלו');
 assert.ok(!S.evidence([line('הספריה החדשה'),line('רומן רוסי')]).words.some(w=>w.text==='החדשה'));
+r=run([line('דויד גרוסמן'),line('סוס אחד')],[{title:'סוס אחד נכנס לבר',author:'דויד גרוסמן'},{title:'עיין ערך אהבה',author:'דויד גרוסמן'}]);assert.equal(r.status,'ambiguous');assert.equal(r.alternatives.length,1);
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
