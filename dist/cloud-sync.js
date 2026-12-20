@@ -7,14 +7,14 @@ const config=window.SERIALREADER_FIREBASE_CONFIG;
 const statusLabel=()=>phase==='local'?'Saved locally':phase==='unavailable'?'Cloud not configured':phase==='denied'?'Access denied':phase==='loading'?'Connecting':core.status({connected:navigator.onLine,ready:phase==='cloud',pending:queued>0||booksMeta?.hasPendingWrites||prefsMeta?.hasPendingWrites,fromCache:booksMeta?.fromCache||prefsMeta?.fromCache,failed});
 function repaint(){const label=statusLabel();let l=$('#sync-label'),t=$('#sync-time');if(l)l.textContent=label;if(t&&phase!=='local')t.textContent=phase==='cloud'?'Private library · '+(currentUser?.email||'Google account'):label;let k=$('#cloud-status');if(k)k.textContent=label;let s=$('#cloud-signout');if(s)s.disabled=queued>0&&!failed}
 function detach(){epoch++;for(const u of unsubs)u();unsubs=[];base=null;queued=0;failed=false;receivedBooks=receivedPrefs=null;booksMeta=prefsMeta=null;hasPreferences=false;}
-function replaceLibrary(next){state=next;state.customThemes??=[];state.favoriteThemes??=[];state.logs??=[];view=state.view;sort=state.sort;query='';filterStatus=filterGenre=filterRating='All';$('#search').value='';rebuildIndex();setTheme();render();repaint()}
+function replaceLibrary(next){state=next;state.customThemes??=[];state.favoriteThemes??=[];state.logs??=[];view=state.view;sort=state.sort;query='';filterStatus=filterGenre=filterRating='All';$('#search').value='';rebuildIndex();setTheme();render();repaint();window.Covers?.reload()}
 function localMode(){detach();currentUser=null;phase='local';closeDialog();replaceLibrary(load())}
 function quarantine(message){detach();phase='denied';closeDialog();replaceLibrary(core.defaults());notify(message);dataDialog()}
 function syncRender(){if(!receivedBooks||!receivedPrefs||!booksMeta||!prefsMeta)return;
  // Do not initialize from an incomplete offline cache for a newly authenticated user.
  if(phase==='loading'&&(booksMeta.fromCache||prefsMeta.fromCache))return;
  if(phase!=='cloud'&&phase!=='loading')return;
- phase='cloud';const incoming={...core.defaults(),...receivedPrefs,books:receivedBooks,savedAt:state.savedAt};
+ if(phase!=='cloud'){phase='cloud';window.Covers?.reload()}const incoming={...core.defaults(),...receivedPrefs,books:receivedBooks,savedAt:state.savedAt};
  // Firestore local snapshots include pending mutations; avoid clobbering synchronous UI edits during pending write dispatch.
  if(queued>0||failed){repaint();return}
  base=core.clone(incoming);
@@ -67,7 +67,7 @@ function save(){
  return true;
 }
 function panel(){return '<div class="data-section"><h3>Private cloud library</h3><p id="cloud-status" role="status">'+escape(statusLabel())+'</p><p>'+(config?'Sign in with an invited Google account. Local books are never uploaded automatically; use JSON or CSV import to migrate them. Offline changes stay in memory until confirmed.':'Firebase configuration is pending. Local mode works without a cloud account.')+'</p><div class="data-buttons">'+(config?(currentUser?'<button class="secondary" id="cloud-signout" data-cloud="out">Sign out</button>':'<button class="primary" data-cloud="in">Sign in with Google</button>'):'')+'<a class="secondary" href="https://github.com/DorManDel/SerialReader/issues/new/choose" target="_blank" rel="noopener noreferrer">Report a bug</a></div></div>'}
-window.serialCloud={save,panel,repaint,mode:()=>phase,canEdit:()=>phase==='local'||phase==='unavailable'||phase==='cloud'};
+window.serialCloud={save,panel,repaint,mode:()=>phase,scope:()=>phase==='local'||phase==='unavailable'?'local':currentUser?'u-'+currentUser.uid:'none',canEdit:()=>phase==='local'||phase==='unavailable'||phase==='cloud'};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cloud]');if(!b)return;if(b.dataset.cloud==='in')signIn();if(b.dataset.cloud==='out')signOut()});
 window.addEventListener('online',repaint);window.addEventListener('offline',repaint);
 window.addEventListener('beforeunload',e=>{if(queued||failed){e.preventDefault();e.returnValue=''}});
