@@ -39,7 +39,7 @@ async function catalogLookup(title,author=''){
  const gq='intitle:"'+q.replace(/"/g,'')+'"'+(a?' inauthor:"'+a.replace(/"/g,'')+'"':'');
  const ol='https://openlibrary.org/search.json?title='+encodeURIComponent(q)+(a?'&author='+encodeURIComponent(a):'')+'&limit=10&fields=title,author_name,number_of_pages_median,cover_i,key,edition_count';
  const gb='https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(gq)+'&maxResults=10&printType=books';
- const words=Scanner.hebrewWords((q+' '+a).split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u)),nli=words.length?Scanner.nli(Scanner.nliPairs(words),50,9000):Promise.resolve([]);
+ const cut=t=>t.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u),words=Scanner.hebrewWords(cut(q+' '+a)),nli=words.length?Scanner.nliSearch([cut(q),cut(a)],words):Promise.resolve([]);
  let [o,g,n]=await Promise.allSettled([getJson(ol),getJson(gb),nli]);
  if(!(o.value?.docs?.length||g.value?.items?.length||n.value?.length)){const broad=[q,a].filter(Boolean).join(' ');[o,g]=await Promise.allSettled([getJson('https://openlibrary.org/search.json?q='+encodeURIComponent(broad)+'&limit=10&fields=title,author_name,number_of_pages_median,cover_i,key'),getJson('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(broad)+'&maxResults=10&printType=books')]);}
  if(o.status==='rejected'&&g.status==='rejected'&&(n.status==='rejected'||!words.length))throw Error('Catalogs are unavailable. Try again online or enter details manually.');

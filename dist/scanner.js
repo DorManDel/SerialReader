@@ -37,6 +37,11 @@ const nli=(query,n,timeout)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc
 const word=w=>String(w||'').normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
 /* Two matching words, at least one of them in the title, among books cataloged in Hebrew. An author's name alone would flood the result. */
 function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean),T=w=>'alma.title='+w,out=[];for(const a of words)for(const b of words)if(a!==b)out.push('('+T(a)+' and '+(a<b?'(alma.title='+b+' or alma.creator='+b+')':'alma.creator='+b)+')');return (out.length?'('+out.join(' or ')+')':T(words[0]))+' and alma.language_of_cataloging=heb and alma.mms_material_type=BK'}
+/* Precise first: one printed line as the title and another as the author, or a title line of two words or more. */
+function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)).slice(0,6)).filter(r=>r.length).slice(0,4),all=(f,r)=>r.map(w=>'alma.'+f+'='+w).join(' and '),out=[];
+ L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)out.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)out.push('('+all('title',a)+' and '+all('creator',b)+')')})});
+ return out.length?'('+out.join(' or ')+') and alma.language_of_cataloging=heb and alma.mms_material_type=BK':''}
+async function nliSearch(rows,words){const exact=nliLines(rows);if(exact){const r=await nli(exact,50,7000).catch(()=>[]);if(r.length)return r}const loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);return loose.length?nli(nliPairs(loose),50,8000):[]}
 const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,5);
 
 async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw Error('Enter a valid ISBN-10 or ISBN-13.');
@@ -49,11 +54,14 @@ async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw E
 async function byWords(lines,trace={}){const ev=ScanCore.evidence(lines),qs=ScanCore.queries(ev),jobs=[];if(!qs.length)return {status:'none',best:null,alternatives:[],online:true};
  const run=(name,query,p)=>{const t=performance.now(),row={name,query};(trace.providers??=[]).push(row);jobs.push(p.then(r=>{row.ms=Math.round(performance.now()-t);row.records=r.length;return r},e=>{row.ms=Math.round(performance.now()-t);row.error=String(e?.message||e).slice(0,80);throw e}))};
  for(const q of qs)run('Open Library',q,once('ol:'+q,()=>getJson(OL+'q='+enc(q)+'&limit=20'+OL_FIELDS,8000).then(fromOpenLibrary)));
- const he=hebrewWords(ev.main.map(w=>w.raw));if(he.length)run('National Library of Israel',he.join(' '),nli(nliPairs(he),50,9000));
+ const he=hebrewWords(ev.main.map(w=>w.raw));if(he.length){const rows=[...ev.rows].sort((a,b)=>b.size-a.size).map(r=>r.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u));run('National Library of Israel',he.join(' '),nliSearch(rows,he))}
  const g=ev.main.slice(0,5).map(w=>w.raw).join(' ');run('Google Books',g,getJson('https://www.googleapis.com/books/v1/volumes?q='+enc(g)+'&maxResults=10&printType=books',8000).then(fromGoogle));
- const found=await Promise.allSettled(jobs),books=found.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(b=>b.title&&b.author),ranked=ScanCore.rank(books,ev);
+ /* Stop waiting once a near-perfect match is in; slow catalogs must not hold it up. */
+ const books=[],rankNow=()=>ScanCore.rank(books,ev);let online=false;
+ await new Promise(ok=>{let left=jobs.length;for(const j of jobs)j.then(r=>{online=true;books.push(...r.filter(b=>b.title&&b.author));const d=ScanCore.decide(rankNow());if(d.status==='match'&&d.best.score.total>=.9)ok()},()=>{}).finally(()=>{if(!--left)ok()})});
+ const ranked=rankNow();
  trace.evidence=ev.words.slice(0,20);trace.candidates=ranked.slice(0,8).map(r=>({title:r.book.title,author:r.book.author,source:r.book.source,score:Object.fromEntries(Object.entries(r.score).map(([k,v])=>[k,Math.round(v*100)/100]))}));
- return {...ScanCore.decide(ranked),online:found.some(r=>r.status==='fulfilled')}}
+ return {...ScanCore.decide(ranked),online}}
 
 /* ---- images ---- */
 function draw(src,max,{filter='',rotate=false}={}){const W=src.videoWidth||src.width,H=src.videoHeight||src.height,s=Math.min(1,max/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s)),c=document.createElement('canvas');c.width=rotate?h:w;c.height=rotate?w:h;const x=c.getContext('2d',{willReadFrequently:true});if(filter)x.filter=filter;if(rotate){x.translate(h,0);x.rotate(Math.PI/2)}x.drawImage(src,0,0,w,h);return c}
@@ -112,5 +120,5 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true}={}){
  return done({kind:'cover',result,lines:tidy(lines),text:textOf().slice(0,4000)});
  }finally{bmp.close()}
 }
-root.Scanner={VERSION,scan,prewarm,liveDetector,byISBN,byWords,nli,nliPairs,hebrewWords,isbnClean,isbnValid,isbnFromText,clean,getJson,fromOpenLibrary,fromGoogle,fromNLI,draw};
+root.Scanner={VERSION,scan,prewarm,liveDetector,byISBN,byWords,nli,nliSearch,nliPairs,nliLines,hebrewWords,isbnClean,isbnValid,isbnFromText,clean,getJson,fromOpenLibrary,fromGoogle,fromNLI,draw};
 })(typeof window!=='undefined'?window:globalThis);

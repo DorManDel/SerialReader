@@ -21,6 +21,7 @@ function evidence(lines){
  const max=Math.max(1,...rows.flatMap(r=>r.parts).filter(w=>/\p{L}{3}|^\d{2,4}$/u.test(w.text)).map(w=>w.height)),words=new Map();
  for(const r of rows)for(const p of r.parts)for(const t of tokens(p.text))if(t.length>=2){const w=Math.min(1,p.height/max)*(p.confidence/100);if(w>(words.get(t)?.weight||0))words.set(t,{weight:w,raw:p.text.split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).find(x=>norm(x)===t)?.replace(/["״]/g,'')||t})}
  /* Whole lines without spaces, to find words that OCR glued together. */
+ for(const r of rows)r.size=Math.max(...r.parts.map(p=>Math.min(1,p.height/max)*p.confidence/100));
  const glued=rows.map(r=>({text:tokens(r.text).join(''),weight:Math.max(...r.parts.map(p=>Math.min(1,p.height/max)*p.confidence/100))})).filter(g=>g.text.length>=6);
  const list=[...words].map(([text,v])=>({text,...v})).sort((a,b)=>b.weight-a.weight);
  /* Hebrew + English OCR invents words in the other script; keep the dominant script for queries. */
