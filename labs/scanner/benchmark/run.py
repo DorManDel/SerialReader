@@ -14,8 +14,9 @@ def search(q):
         out=[]
         for t,a in fx['catalog']:
             T,A=set(norm(t)),set(norm(a))
-            for c in re.findall(r'\(title:(\S+) AND author:\(([^)]*)\)\)|title:\(([^)]*)\)',raw):
-                if (c[0] and set(norm(c[0]))<=T and A&set(norm(c[1].replace(' OR ',' ')))) or (c[2] and (set(norm(c[2].replace(' AND ',' ')))<=T if ' OR ' not in c[2] else T&set(norm(c[2].replace(' OR ',' '))))):out.append((t,a));break
+            for c in re.findall(r'\(title:\(([^)]*)\) AND author:\(([^)]*)\)\)|\(title:(\S+) AND author:\(([^)]*)\)\)|title:\(([^)]*)\)',raw):
+                w,n=c[0] or c[2],c[1] or c[3];one,every=c[4].replace(' OR ',' '),(w or c[4]).replace(' AND ',' ')
+                if (w and set(norm(every))<=T and A&set(norm(n.replace(' OR ',' ')))) or (not w and (T&set(norm(one)) if ' OR ' in c[4] else set(norm(every))<=T)):out.append((t,a));break
         return {'numFound':len(out),'docs':[{'title':t,'author_name':[a],'key':'/works/OL1W'} for t,a in out[:20]]}
     p=parse_qs(q);text=' '.join(p.get('q',[])+p.get('title',[])+p.get('author',[]));ors=' OR ' in text;terms=set(norm(text.replace(' OR ',' ')));rows=[]
     df=lambda t:sum(t in norm(x+' '+y) for x,y in fx['catalog'])

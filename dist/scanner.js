@@ -4,7 +4,7 @@
    Catalogs live in providers.js, decisions in scan-core.js.
    barcode -> catalog by ISBN; otherwise OCR -> ScanCore evidence -> catalogs by words -> ScanCore decision. */
 (root=>{
-const VERSION='0.9.0',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
+const VERSION='0.9.1',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
 
 /* ---- match cover text with the catalogs, stopping early once a near-perfect match is in ---- */
 async function byWords(lines,trace={},size){const ev=ScanCore.evidence(lines,size);trace.input=ev.kind;if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};

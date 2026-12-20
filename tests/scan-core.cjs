@@ -34,7 +34,7 @@ r=run([line('דויד גרוסמן'),line('סוס אחד')],[{title:'סוס אח
 r=run([line('רומן רוסי'),line('מאיר שלו')],[{title:'רומן רוסי',author:'מאיר שלו',pages:0,cover:''},{title:'רומן רוסי',author:'מאיר שלו',pages:380,cover:'https://x/y.jpg'}]);assert.equal(r.status,'match');assert.equal(r.best.book.pages,380);
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
-assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));
+assert.ok(q.length<=3);assert.ok(/title:\(the AND midnight\) AND author:\(matt OR haig\)/.test(q[0]),q[0]);assert.ok(/Midnight OR Library/.test(q[1]));assert.ok(!/times|bestseller/i.test(q.join()));
 assert.equal(S.wordSim('it','is'),0);assert.equal(S.rank([gatsby,{title:'Great Gatsby',author:'F. Scott Fitzgerald'}],S.evidence([line('The Great Gatsby')])).length,1);
 // Found live on 2026-12-20: the cover advertises an earlier book by the same author in small print above the title.
 {const at=(text,y0,y1)=>({text,confidence:98,bbox:{y0,y1}}),daisy={title:'Daisy Jones & The Six',author:'Taylor Jenkins Reid',editions:30},malibu={title:'Malibu Rising',author:'Taylor Jenkins Reid'};

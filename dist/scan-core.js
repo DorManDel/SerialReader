@@ -64,20 +64,26 @@ function evidence(input,photo){
  return {kind:view.kind,rows,blocks,words:list,glued,main:list.filter(main),hebrew:main===hebrew};
 }
 /* Search texts, best first. Hebrew: whole phrases as title searches, because single common words return hundreds of unrelated books.
-   Other scripts: OR of the strongest words, which tolerates misread ones; the second, shorter query is for when the first finds nothing. */
+   Other scripts: first "this block is the title and that one the author", for every pair of large blocks. Open Library answers that in
+   a fraction of a second. Then OR of the strongest words, which tolerates misread ones but takes seconds. */
 const quoted=t=>String(t||'').split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).map(x=>x.replace(/["״'’׳]/g,'')).filter(Boolean);
 function phrases(ev,n=4){const out=[],add=t=>{const w=quoted(t).filter(x=>/\p{Script=Hebrew}{2}/u.test(x)||/^\d{1,4}$/.test(x)).slice(0,7);if(w.some(x=>!STOP.has(norm(x)))&&!out.some(o=>o.join()===w.join()))out.push(w)};
  const rows=[...ev.rows].sort((a,b)=>b.size-a.size);for(const b of ev.blocks.slice(0,3))add(b.text);for(const r of rows.slice(0,5))add(r.text);return out.slice(0,n)}
+function pairs(ev){const words=t=>String(t||'').split(/[^\p{L}\p{N}\p{M}'’]+/u).filter(x=>x&&!/['’]/.test(x)&&!/\p{Script=Hebrew}/u.test(x)).map(x=>x.toLowerCase()),texts=[],add=t=>{const w=words(t);if(w.length&&w.length<=8&&w.some(x=>x.length>2&&!STOP.has(norm(x)))&&!texts.some(o=>o.join()===w.join()))texts.push(w)};
+ for(const b of ev.blocks.slice(0,4))add(b.text);for(const r of [...ev.rows].sort((a,b)=>b.size-a.size).slice(0,4))add(r.text);
+ const out=[],T=texts.slice(0,5);T.forEach((t,i)=>T.forEach((a,j)=>{const names=a.filter(x=>x.length>2&&!STOP.has(norm(x))&&!/\d/.test(x));if(i!==j&&names.length&&a.length<=5&&!a.some(x=>t.includes(x)))out.push([i+j,'(title:('+t.join(' AND ')+') AND author:('+names.join(' OR ')+'))'])}));
+ return out.sort((a,b)=>a[0]-b[0]).slice(0,10).map(x=>x[1]).join(' OR ')}
 function queries(ev){
  const strong=ev.main.filter(w=>w.text.length>=3&&!STOP.has(w.text)).slice(0,6).map(w=>w.text),all=ev.main.slice(0,5).map(w=>w.text),out=[];
  if(ev.hebrew){const P=phrases(ev),long=P.filter(p=>p.length>1).map(p=>'title:('+p.slice(0,5).join(' AND ')+')'),one=P.filter(p=>p.length===1).map(p=>p[0]),names=P.filter(p=>p.length>1&&p.length<5).flat();
   for(const w of one.slice(0,2)){const rest=names.filter(x=>x!==w&&!STOP.has(norm(x))).slice(0,6);if(rest.length)long.push('(title:'+w+' AND author:('+rest.join(' OR ')+'))')}
   return long.length?[long.slice(0,5).join(' OR ')]:one.length?['title:('+one.slice(0,2).join(' OR ')+')']:[]}
+ const exact=pairs(ev);if(exact)out.push(exact);
  const raw=new Map(ev.words.map(w=>[w.text,w.raw]));
  const join=list=>list.map(t=>raw.get(t)||t).join(' OR ');
  if(strong.length)out.push(join(strong));else if(all.length)out.push(join(all));
  const top=strong.slice(0,3);if(top.length>1&&strong.length>3)out.push(join(top));
- return [...new Set(out)].slice(0,2);
+ return [...new Set(out)].slice(0,exact?3:2);
 }
 /* Best reading of one word anywhere on the cover: a similar word, or the exact word inside a glued line. */
 function found(t,ev){let best={sim:0,weight:0};for(const e of ev.words){const s=wordSim(t,e.text);if(s>best.sim||(s===best.sim&&s&&e.weight>best.weight))best={sim:s,weight:e.weight}}if(best.sim<1)for(const g of ev.glued||[])if(g.text!==t&&(t.length>=4?g.text.includes(t):t.length===3&&(g.text.startsWith(t)||g.text.endsWith(t)))&&(best.sim<.95||g.weight>best.weight))best={sim:.95,weight:g.weight};return best}
