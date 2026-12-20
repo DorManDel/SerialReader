@@ -4,7 +4,7 @@
 (root=>{
 const FINALS={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
 const STOP=new Set('the a an of and or in on to for by with from at is it not no be as my i you he she we his her של את על עם לא כל זה או גם הוא היא אל'.split(' '));
-const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sel|new ?york|^times$|winner ?of|motion ?picture|copies ?sold|book ?club|large ?print|^an? ?(novel|memoir)\b|novel ?by|prize|novel by|^a novel$|million copies|\bauthors? ?o[ft]|^author|excerpt|major motion|דאנאקוד|דנא.?קוד|רב[ -]?מכר|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
+const NOISE=/ISBN|https?:|www\.|\d{5,}|best.?sel|new ?york|^times$|winner ?of|motion ?picture|copies ?sold|book ?club|large ?print|^an? ?(novel|memoir)\b|novel ?by|prize|novel by|^a novel$|million copies|\bauthors? ?o[ft]|^author|excerpt|major motion|דאנאקוד|דנא.?קוד|רב[ -]?מכר|הספרי?י?ה החדשה|הקיבוץ המאוחד|זמורה.?ביתן|ידיעות (אחרונות|ספרים)|עותקים|מחיר|זוכת? פרס|תרגו?ם|מאנגלית/i;
 /* Summaries and study guides repeat the title and author of the real book. */
 const DERIVED=/\b(summary|summaries|study guide|analysis|workbook|classicnotes|sparknotes|cliffsnotes|conversation starters|supersummary|trivia)\b/i;
 const norm=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/['’׳"״`]/g,'').replace(/[ךםןףץ]/g,c=>FINALS[c]).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -60,7 +60,9 @@ function rank(books,ev){
  for(const b of books||[]){if(!b?.title||(!wantsDerived&&DERIVED.test(b.title+' '+b.author)))continue;
   const s=score(b,ev);s.total+=Math.min(.03,Math.log10(1+(Number(b.editions)||0))*.015);const row={book:b,score:s},key=workKey(b),names=nameWords(b);
   const i=works.findIndex(w=>workKey(w.book)===key&&nameWords(w.book).some(n=>names.includes(n)));if(i<0)works.push(row);else if(s.total+(b.cover?.01:0)>works[i].score.total+(works[i].book.cover?.01:0))works[i]=row}
- return works.sort((a,b)=>b.score.total-a.score.total);
+ /* The same Hebrew book often also appears with a Latin author name that the cover cannot confirm. */
+ const he=s=>/\p{Script=Hebrew}/u.test(s);
+ return works.filter(w=>!(he(w.book.title)&&!he(w.book.author)&&works.some(o=>o!==w&&he(o.book.author)&&o.score.author>=.6&&workKey(o.book)===workKey(w.book)))).sort((a,b)=>b.score.total-a.score.total);
 }
 /* A match needs title and author evidence and a clear lead over the next work. A title alone is only offered as an option:
    covers advertise other books ("includes an excerpt from…"). */
@@ -70,5 +72,5 @@ function decide(ranked){
  const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
  return {status:sure?'match':'ambiguous',best:a,alternatives:ranked.slice(sure?1:0).filter(plausible).slice(0,4)};
 }
-root.ScanCore={norm,tokens,wordSim,evidence,queries,score,rank,decide};
+root.ScanCore={isStop:w=>STOP.has(norm(w)),norm,tokens,wordSim,evidence,queries,score,rank,decide};
 })(typeof window!=='undefined'?window:globalThis);
