@@ -46,3 +46,6 @@ Results are not yet verified; planned entries require implementation.
 | SR-40 | P0 | Intake | Barcode photo and live scan on iPhone | ISBN is read through ZXing. | Ready, not tested on a device |
 | SR-41 | P0 | Intake | Cover photo, title and author readable | One suggestion under "Is this your book?"; nothing saved before review. | Ready, not tested on a device |
 | SR-42 | P0 | Intake | Cover photo, unclear text | No confident suggestion; options or manual fields. | Ready, not tested on a device |
+| SR-43 | P0 | Covers | Gallery, camera, link, suggestions, crop, rotate, replace, remove | Saved, survives reload, backup and restore. | Pass in Chromium, not tested on a phone |
+| SR-44 | P0 | Sync | Two accounts, two devices, offline, deletion, revoked member | See RELEASE_PLAN.md. | Pass on emulators, live gates open |
+| SR-45 | P0 | Durability | Damaged saved data and full restore | No data lost. | Pass in Chromium |

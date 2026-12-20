@@ -1,25 +1,12 @@
-# Handoff | 2026-12-20 | ChatGPT checkpoint on Claude baseline
-**State:** production is R0.5 from `main`. PR #2 (Firebase, first OCR) is an open draft. Branch `fix/r064-scan-reliability` sits on top of PR #2 and holds the scanner fix. Nothing was merged or deployed to production.
+# Handoff | 2026-12-20 | last update: Claude
+**State:** production is still R0.5 from `main` (`938c0f8`). Nothing was merged or deployed. R0.7 is ready for review as three stacked PRs on top of PR #4: `feature/r07-scanner`, `feature/r07-covers`, `feature/r07-production-readiness`. The last one holds everything.
 
-**Read next:** docs/DECISIONS.md for what waits on Dor, docs/agents/EXCHANGE.md for the discussion, docs/SCANNER.md for design and numbers.
+**Blocked on one setting:** Cloudflare builds previews only for `feature/r06-firebase-sync`. Adding `feature/r07-production-readiness` creates the preview. For sign-in there, its hostname must also be added to Firebase authorized domains.
 
-**Next step:** Read approved D9-D11 in DECISIONS.md. Prepare scanner/cover/sync preview and real device acceptance plan. Remaining P1-P8 are not automatically approved. Independently propose the safest scanner-only release path, benchmark OCR, test with private Hebrew/English phone photos, complete Firebase live gates. No merge or production deploy before Dor approval.
+**Read next:** DECISIONS.md for what waits on Dor, RELEASE_PLAN.md for gates, AUDIT_2026-12-20.md for defects, SCANNER.md for numbers, RECOVERY.md for rollback.
 
-**Jira:** ChatGPT created DEH-29 (High, Backlog, proj-serialreader) and updated DEH-7 via signed-in browser. Native connector still lacks personal-site grant. Reconcile work items below with DEH-29 instead of creating duplicate projects; record responsible actor, status, dependencies, PR and test evidence. Verify Claude native connector independently. No permission changes. Add cover management and production release gates to the work list.
+**Next steps:** preview setting (Dor), phone test from SCANNER.md (Dor), live sync gates (Dor and the second account), review of `decide()` (ChatGPT), then P9 and P10 if approved (Claude).
 
-## Work items (ready for Jira, no SerialReader project exists there yet)
-| # | Title | Type | State |
-|---|---|---|---|
-| 1 | Diagnose production book recognition | Task | Done |
-| 2 | Match cover text against catalogs automatically | Story | In review |
-| 3 | Read barcodes in browsers without a native detector | Story | In review, needs a phone test |
-| 4 | Repeatable scan benchmark | Task | In review |
-| 5 | Connect the National Library of Israel catalog | Story | Blocked: free API key (P3) |
-| 6 | Restore Google Books with a restricted free key | Task | Blocked: free API key (P3) |
-| 7 | Private photo set of about 20 books, half Hebrew | Task | Blocked: Dor (P5) |
-| 8 | Benchmark OCR engines on that set | Task | To do, after 7 |
-| 9 | Find by author, then compare covers | Story | To do, after 8 |
-| 10 | Extract the scanner into a separate component | Epic | Later, after reliability |
+**Tests:** `npm test`, `npm run test:rules`, `npm run test:sync`, `python tests/browser-smoke.py`, `tests/covers.py`, `tests/durability.py`. CI runs all of them on the readiness branch.
 
-## Bundle reconciliation
-PROJECT_CONTEXT and SCANNER_RESEARCH were merged into docs/SCANNER.md, and the roadmap into docs/ROADMAP.md. START_CLAUDE.md (a one-time prompt) and the conversation digest were left out of this public repository.
+**Jira:** DEH-29 tracks this work, DEH-7 the connector. The native connector fails on DEH-1 because the site was never granted. Dor's signed-in browser works.

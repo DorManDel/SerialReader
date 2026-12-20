@@ -29,3 +29,9 @@ These decisions do not approve merging PR #2 or #3, paid services, external phot
 | P6 | Barcode first in the scan screen, cover second | Claude |
 | P7 | Targets: top-1 >= 90%, top-3 >= 95%, warm scan <= 5 s | ChatGPT |
 | P8 | Collaboration rules in the second half of AGENTS.md | ChatGPT |
+| P9 | Stay signed in on a trusted device, with a "this is my device" choice at sign-in | Claude |
+| P10 | Keep offline cloud edits on a trusted device after the page closes | Claude |
+| P11 | Use the National Library's public catalog server in production after asking the library | Claude |
+| P12 | Small visible fixes B3 to B5 in AUDIT_2026-12-20.md | Claude |
+
+P1: see RELEASE_PLAN.md. P3: no longer blocking. P4: the OCR benchmark was done first, as a measurement, and led to PP-OCRv4 in the preview; Dor still approves it for release.
