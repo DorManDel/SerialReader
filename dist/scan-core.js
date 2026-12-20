@@ -36,6 +36,8 @@ function layout(lines,size){
  const arrows=all.filter(l=>ARROW.test(t(l))&&mid(l)>top),crumbs=new Set(),hints=[];
  for(const a of arrows)for(const l of all)if(l!==a&&Math.abs(mid(l)-mid(a))<Math.max(tall(l),12)*.8&&tall(l)<H*.035)crumbs.add(l);
  const path=[...crumbs].filter(l=>/\p{L}{2}/u.test(t(l))).sort((a,b)=>a.bbox.x0-b.bbox.x0);if(path.length>1){const rtl=/\p{Script=Hebrew}/u.test(path.map(t).join(''));hints.push(t(rtl?path[0]:path.at(-1)))}
+ /* The browser's own title bar, above the address: "Book - Shop…", often cut short. */
+ if(url&&mid(url)<H*.2)for(const l of all)if(l!==url&&l!==clock&&mid(l)>(clock?.bbox.y1||0)&&l.bbox.y0<url.bbox.y0&&Math.abs(l.bbox.y1-url.bbox.y0)<tall(l)*1.5&&/\p{L}{2}/u.test(t(l))){const first=t(l).split(/ [-–|] /)[0],cutShort=first===t(l)&&/(\.\.|…)/.test(first),w=first.replace(/[.…]+$/,'').trim().split(/\s+/);if(cutShort)w.pop();if(w.length>1)hints.push(w.join(' '))}
  const keep=all.filter(l=>mid(l)>top&&l.bbox.y0<button&&!crumbs.has(l)&&!ARROW.test(t(l))&&!SHOP.test(t(l))&&!(wide(l)/tall(l)>13&&t(l).split(/\s+/).length>=6));
  return {kind:'screen',lines:keep,hints:hints.filter(h=>tokens(h).some(w=>!STOP.has(w)))};
 }
@@ -89,7 +91,7 @@ function score(book,ev){
  /* A word already used for the title does not also count as author evidence. */
  const author=Math.max(0,...names.map(n=>coverage(n.filter(t=>t.length>1&&!core.includes(t)),ev)));
  /* A long subtitle that is printed on the cover identifies a book as well as its author does. */
- const sub=tokens(book.subtitle).filter(t=>!core.includes(t)),subtitle=sub.filter(t=>!STOP.has(t)).length>=3?coverage(sub,ev):0;
+ const sub=tokens(book.subtitle).filter(t=>!core.includes(t)),subtitle=(t=>t.length>=3||(t.length===2&&t.join('').length>=12))(sub.filter(t=>!STOP.has(t)))?coverage(sub,ev):0;
  const known=[...full,...sub,...names.flat()];let seen=0,total=0;
  for(const e of ev.words){if(STOP.has(e.text))continue;const w=e.weight*e.weight;total+=w;seen+=w*Math.max(0,...known.map(k=>k.length>=4&&e.text.length>=7&&e.text.includes(k)?.95:wordSim(k,e.text)))}
  const explained=total?seen/total:0;

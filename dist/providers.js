@@ -85,9 +85,11 @@ function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean)
 function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)).slice(0,6)).filter(r=>r.length).slice(0,4),all=(f,r)=>r.map(w=>'alma.'+f+'='+w).join(' and '),BK=' and alma.mms_material_type=BK',pairs=[],alone=[];
  L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)alone.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)pairs.push('('+all('title',a)+' and '+all('creator',b)+')')})});
  return [pairs,alone].filter(x=>x.length).map(x=>'('+x.join(' or ')+')'+BK)}
+/* A printed name as author, and any strong word in the title: finds the book when part of the title was misread. */
+const nliNames=(rows,words)=>rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w))).filter(r=>r.length>1&&r.length<4&&!r.some(w=>ScanCore.isStop(w))).slice(0,3).map(r=>{const T=words.map(word).filter(w=>!r.includes(w)).slice(0,6);return T.length?'('+r.map(w=>'alma.creator='+w).join(' and ')+' and ('+T.map(w=>'alma.title='+w).join(' or ')+'))':''}).filter(Boolean);
 /* Translations carry the Hebrew title as a side note, so only records titled in Hebrew are kept. */
-async function nliSearch(rows,words,found,note){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
- const steps=[...nliLines(rows),...(loose.length?[nliPairs(loose)]:[])];
+async function nliSearch(rows,words,found,note,names_=rows){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
+ const names=found?nliNames(names_,words):[],steps=[...nliLines(rows),...(names.length?['('+names.join(' or ')+') and alma.mms_material_type=BK']:[]),...(loose.length?[nliPairs(loose)]:[])];
  /* For a scan the steps run side by side and the first convincing answer wins. A typed search keeps the order. */
  if(found){const out=[];let good=0;await new Promise(ok=>{let left=steps.length;if(!left)ok();for(const q of steps)nli(q,20,7000,note).then(r=>{good++;out.push(...he(r));if(found(out))ok()},e=>{failed=e}).finally(()=>{if(!--left)ok()})});if(!good&&failed)throw failed;return out}
  for(const q of steps)try{const r=he(await nli(q,50,7000));if(r.length)return r}catch(e){failed=e}
@@ -98,18 +100,18 @@ const nationalLibrary={id:'nli',name:'National Library of Israel',enabled:()=>ro
  byISBN:isbn=>nli('alma.isbn='+isbn,3,8000),
  primary:ev=>ev.hebrew,
  /* Longer words are rarer, so they find the book with fewer unrelated records. */
- async byWords(ev,found,note){const words=hebrewWords([...ev.main].sort((a,b)=>b.weight*Math.min(b.text.length,7)-a.weight*Math.min(a.text.length,7)).map(w=>w.raw));return words.length?nliSearch(ScanCore.phrases(ev,4),words,found||(()=>false),note):[]},
+ async byWords(ev,found,note){const words=ev.main.map(w=>w.raw).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,7),strong=hebrewWords([...ev.main].sort((a,b)=>b.weight*Math.min(b.text.length,7)-a.weight*Math.min(a.text.length,7)).map(w=>w.raw)).slice(0,4);return words.length?nliSearch(ScanCore.phrases(ev,4),[...strong,...words.filter(w=>!strong.includes(w))],found||(()=>false),note,ev.rows.filter(r=>!r.hint).map(r=>cut(r.text))):[]},
  async byTitle(title,author){const words=hebrewWords(cut(title+' '+author));return words.length?nliSearch([cut(title),cut(author)],words):[]}};
 
 const registry=[openLibrary,nationalLibrary,wikidata,googleBooks],active=method=>registry.filter(p=>p[method]&&p.enabled());
 /* Ask every enabled provider. Each answer is reported as it arrives; one failure never hides the others. */
-/* state() is asked after every answer: 'settled' ends the wait at once. Otherwise it ends when the sources that matter for this
+/* state() is asked after every answer: 'settled' ends the wait at once, 'match' after a short grace for a rival to appear. Otherwise it ends when the sources that matter for this
    script have answered, or after the soft limit if there is something to show. Late answers stay in the cache. */
-const SOFT=2000;
+const SOFT=2000,GRACE=400;
 async function ask(method,args,{trace,onRecords=()=>{},state=()=>'open',enough}={}){
  const t0=performance.now(),jobs=active(method).map(p=>{const note={},row={id:p.id,name:p.name};trace?.push(row);const end=x=>Object.assign(row,x,{ms:Math.round(performance.now()-t0),cache:note.hits&&!note.misses?'hit':note.hits?'partial':'miss',queries:note.queries});
   return {main:p.primary?p.primary(args[0]):false,run:Promise.resolve().then(()=>p[method](...args,note)).then(r=>{if(row.late)return true;end({records:r.length});onRecords(r,p);return true},e=>{if(!row.late)end({error:String(e?.message||e).slice(0,80)});return false}),row}});
- let online=false;await new Promise(ok=>{let left=jobs.length;const mains=new Set(jobs.filter(j=>j.main)),over=()=>{const s=state(),t=performance.now()-t0;return !left||enough?.()||s==='settled'||(trace&&online&&mains.size===0&&jobs.some(j=>j.main)&&(s!=='none'||t>SOFT))||(trace&&online&&t>=SOFT&&s!=='none')};
+ let online=false,matched=0;await new Promise(ok=>{let left=jobs.length;const mains=new Set(jobs.filter(j=>j.main)),over=()=>{const s=state(),t=performance.now()-t0;if(s==='match')matched||=t;else matched=0;return !left||enough?.()||s==='settled'||(matched&&t-matched>=GRACE)||(trace&&online&&mains.size===0&&jobs.some(j=>j.main)&&(s!=='none'||t>SOFT))||(trace&&online&&t>=SOFT&&s!=='none')};
   if(!left)ok();const timer=setInterval(()=>{if(over()){clearInterval(timer);ok()}},100);for(const j of jobs)j.run.then(good=>{online||=good;left--;mains.delete(j);if(over()){clearInterval(timer);ok()}})});
  for(const j of jobs)if(j.row.ms===undefined)Object.assign(j.row,{late:true,ms:Math.round(performance.now()-t0)});return online}
 
