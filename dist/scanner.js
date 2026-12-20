@@ -33,9 +33,11 @@ function fromNLI(xml){return [...String(xml||'').matchAll(/<record\b[^>]*>\s*<le
  return clean({title,subtitle:trim(take('245','b')[0]),author:name.length>1?name[1]+' '+name[0]:name[0]||'',pages:(take('300','a')[0]||'').match(/\d{2,4}/)?.[0],isbn,year:(take('264','c')[0]||take('260','c')[0]||'').match(/(?:19|20)\d\d/)?.[0]||'',sourceUrl:id?'https://www.nli.org.il/he/books/NNL_ALEPH'+id+'/NLI':'',source:'National Library of Israel'})})}
 const NLI='https://nli.alma.exlibrisgroup.com/view/sru/972NNL_INST?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=';
 const nli=(query,n,timeout)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc(query),timeout).then(fromNLI));
-const word=w=>ScanCore.tokens(w).join(' ').replace(/[^\p{L}\p{N} ]/gu,'');
-/* Any two of the words, in the title or the author, among records cataloged in Hebrew. */
-function nliPairs(words){const any=w=>'(alma.title='+w+' or alma.creator='+w+')',out=[];for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++)out.push('('+any(words[i])+' and '+any(words[j])+')');return (out.length?'('+out.join(' or ')+')':'alma.title='+words[0])+' and alma.language_of_cataloging=heb and alma.mms_material_type=BK'}
+/* Keep final letters: ScanCore folds them for comparison, the catalog does not. */
+const word=w=>String(w||'').normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
+/* Two matching words, at least one of them in the title, among books cataloged in Hebrew. An author's name alone would flood the result. */
+function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean),T=w=>'alma.title='+w,out=[];for(const a of words)for(const b of words)if(a!==b)out.push('('+T(a)+' and '+(a<b?'(alma.title='+b+' or alma.creator='+b+')':'alma.creator='+b)+')');return (out.length?'('+out.join(' or ')+')':T(words[0]))+' and alma.language_of_cataloging=heb and alma.mms_material_type=BK'}
+const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,5);
 
 async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw Error('Enter a valid ISBN-10 or ISBN-13.');
  const israeli=/^(978)?965/.test(isbn),[o,n]=await Promise.allSettled([getJson(OL+'isbn='+isbn+'&limit=1&fields=title,author_name,number_of_pages_median,cover_i'),nli('alma.isbn='+isbn,3,8000)]);
@@ -47,7 +49,7 @@ async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw E
 async function byWords(lines,trace={}){const ev=ScanCore.evidence(lines),qs=ScanCore.queries(ev),jobs=[];if(!qs.length)return {status:'none',best:null,alternatives:[],online:true};
  const run=(name,query,p)=>{const t=performance.now(),row={name,query};(trace.providers??=[]).push(row);jobs.push(p.then(r=>{row.ms=Math.round(performance.now()-t);row.records=r.length;return r},e=>{row.ms=Math.round(performance.now()-t);row.error=String(e?.message||e).slice(0,80);throw e}))};
  for(const q of qs)run('Open Library',q,once('ol:'+q,()=>getJson(OL+'q='+enc(q)+'&limit=20'+OL_FIELDS,8000).then(fromOpenLibrary)));
- const he=ev.main.filter(w=>/\p{Script=Hebrew}/u.test(w.text)&&w.text.length>1).slice(0,4).map(w=>word(w.raw));if(he.length){const q=nliPairs(he);run('National Library of Israel',he.join(' '),nli(q,30,9000))}
+ const he=hebrewWords(ev.main.map(w=>w.raw));if(he.length)run('National Library of Israel',he.join(' '),nli(nliPairs(he),50,9000));
  const g=ev.main.slice(0,5).map(w=>w.raw).join(' ');run('Google Books',g,getJson('https://www.googleapis.com/books/v1/volumes?q='+enc(g)+'&maxResults=10&printType=books',8000).then(fromGoogle));
  const found=await Promise.allSettled(jobs),books=found.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(b=>b.title&&b.author),ranked=ScanCore.rank(books,ev);
  trace.evidence=ev.words.slice(0,20);trace.candidates=ranked.slice(0,8).map(r=>({title:r.book.title,author:r.book.author,source:r.book.source,score:Object.fromEntries(Object.entries(r.score).map(([k,v])=>[k,Math.round(v*100)/100]))}));
@@ -110,5 +112,5 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true}={}){
  return done({kind:'cover',result,lines:tidy(lines),text:textOf().slice(0,4000)});
  }finally{bmp.close()}
 }
-root.Scanner={VERSION,scan,prewarm,liveDetector,byISBN,byWords,nli,nliPairs,isbnClean,isbnValid,isbnFromText,clean,getJson,fromOpenLibrary,fromGoogle,fromNLI,draw};
+root.Scanner={VERSION,scan,prewarm,liveDetector,byISBN,byWords,nli,nliPairs,hebrewWords,isbnClean,isbnValid,isbnFromText,clean,getJson,fromOpenLibrary,fromGoogle,fromNLI,draw};
 })(typeof window!=='undefined'?window:globalThis);
