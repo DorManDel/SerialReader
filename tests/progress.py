@@ -10,7 +10,7 @@ B=lambda id,**k:{'id':id,'title':id,'author':'QA','genres':[],'status':'Reading'
 SEED={'books':[B('Main'),B('NoTotal',pages=0,current=0,status='Not read',started='',order=1),B('Done',current=300,status='Read',finished='2026-02-01',order=2,liked=True),B('Huge',pages=9000,current=8000,status='Not read',started='',order=3)],'goal':24,'year':2026,'theme':'burgundy','demo':False}
 with sync_playwright() as pw:
     br=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
-    for w,h,touch in ((1440,1000,False),(360,800,True)):
+    for w,h,touch in ((1440,900,False),(360,800,True)):
         cx=br.new_context(viewport={'width':w,'height':h},has_touch=touch,is_mobile=touch,service_workers='block');cx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) else r.abort());pg=cx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
         pg.goto(base);pg.evaluate("s=>localStorage.setItem('reading-atlas-r03-v1',JSON.stringify(s))",SEED);pg.reload()
         get=lambda t,k:pg.evaluate("([t,k])=>JSON.parse(localStorage.getItem('reading-atlas-r03-v1')).books.find(b=>b.id===t)[k]",[t,k])
@@ -32,8 +32,7 @@ with sync_playwright() as pw:
         if touch:
             pg.locator('#mobile-nav [data-action=settings]').click();pg.locator('#dialog [data-page=favorites]').click();expect(pg.locator('h1')).to_have_text('Favorites');expect(pg.locator('#dialog')).not_to_be_visible();expect(pg.locator('.book-card')).to_have_count(1)
             small=pg.evaluate("""()=>[...document.querySelectorAll('.iconbtn,.favorite,.add-btn')].filter(e=>e.offsetParent).filter(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return !e.contains(document.elementFromPoint(x,y-21))||!e.contains(document.elementFromPoint(x,y+21))}).map(e=>e.className)""");assert not small,small
-            pg.locator('#mobile-nav [data-action=settings]').click();pg.locator('#dialog [data-action=goal]').click()
-        else:pg.locator('.mini-goal').click()
+        pg.locator('[data-action=settings]:visible').click();pg.locator('#dialog [data-action=goal]').click()
         pg.locator('[name=goal]').fill('30');pg.locator('#goal-form [type=submit]').click();assert pg.evaluate("JSON.parse(localStorage.getItem('reading-atlas-r03-v1')).goal")==30;assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1') and not errors,errors
         print(f'PASS: {w}px reading goal can be edited'+(', favorites and 44px targets on phones' if touch else ''));cx.close()
     br.close()
