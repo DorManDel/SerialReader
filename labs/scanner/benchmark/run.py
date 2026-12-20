@@ -25,6 +25,7 @@ def route(r):
         return r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG=null;') if 'firebase-config' in u else r.continue_()
     cors={'access-control-allow-origin':'*'}
     if u.startswith('https://openlibrary.org/search.json'):return r.fulfill(json=search(urlparse(u).query),headers=cors)
+    if u.startswith('https://www.wikidata.org/'):return r.fulfill(json={'query':{'search':[]},'entities':{}},headers=cors)
     if u.startswith('https://nli.alma'):return r.fulfill(body='<searchRetrieveResponse/>',headers=cors)
     if u.startswith('https://www.googleapis.com/'):return r.fulfill(status=429,json={'error':{'code':429}},headers=cors)
     m=re.match(r'https://cdn\.jsdelivr\.net/npm/((?:@[^/]+/)?[^/@]+)(?:@[\d.]+)?/(.+)',u)

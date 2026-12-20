@@ -60,7 +60,8 @@ function rank(books,ev){
  const wantsDerived=ev.rows.some(r=>DERIVED.test(r.text)),works=[];
  for(const b of books||[]){if(!b?.title||(!wantsDerived&&DERIVED.test(b.title+' '+b.author)))continue;
   const s=score(b,ev);s.total+=Math.min(.03,Math.log10(1+(Number(b.editions)||0))*.015);const row={book:b,score:s},key=workKey(b),names=nameWords(b);
-  const i=works.findIndex(w=>workKey(w.book)===key&&nameWords(w.book).some(n=>names.includes(n)));if(i<0)works.push(row);else if(s.total+(b.cover?.01:0)>works[i].score.total+(works[i].book.cover?.01:0))works[i]=row}
+  const i=works.findIndex(w=>workKey(w.book)===key&&nameWords(w.book).some(n=>names.includes(n)));if(i<0){works.push(row);continue}
+  const old=works[i],win=s.total+(b.cover?.01:0)>old.score.total+(old.book.cover?.01:0)?row:old,other=win===row?old:row;works[i]={...win,book:{...win.book,cover:win.book.cover||other.book.cover||'',pages:win.book.pages||other.book.pages||0}}}
  /* The same Hebrew book often also appears with a Latin author name that the cover cannot confirm. */
  const he=s=>/\p{Script=Hebrew}/u.test(s);
  return works.filter(w=>!(he(w.book.title)&&!he(w.book.author)&&works.some(o=>o!==w&&he(o.book.author)&&o.score.author>=.6&&workKey(o.book)===workKey(w.book)))).sort((a,b)=>b.score.total-a.score.total);
@@ -74,5 +75,8 @@ function decide(ranked){
  const s=a.score,corroborated=s.author>=.6,lead=s.total-(b?.score.total||0),exact=s.title>=.99&&s.author>=.6&&(b?.score.title||0)<.99,sure=s.title>=.75&&s.prominent>=.3&&corroborated&&s.total>=.62&&lead>=(exact?.02:.06);
  return {status:sure?'match':'ambiguous',best:a,alternatives:ranked.slice(sure?1:0).filter(plausible).slice(0,4)};
 }
-root.ScanCore={isStop:w=>STOP.has(norm(w)),norm,tokens,wordSim,evidence,queries,score,rank,decide};
+/* Earlier confirmations: the newest one wins. A store barcode must be identical; cover text must share most of its words. */
+const recallCode=(known,code)=>[...known||[]].reverse().find(k=>k.code===code&&k.book?.title)?.book||null;
+function recallWords(known,text){const set=t=>new Set(tokens(t).filter(w=>w.length>2&&!STOP.has(w))),a=set(text);if(a.size<3)return null;let best=null;for(const k of known||[]){const b=set(k.words);if(b.size<3||!k.book?.title)continue;let n=0;for(const w of a)if([...b].some(x=>wordSim(w,x)))n++;const s=n/Math.max(a.size,b.size);if(s>=.6&&s>=(best?.s||0))best={s,book:k.book}}return best?.book||null}
+root.ScanCore={recallCode,recallWords,isStop:w=>STOP.has(norm(w)),norm,tokens,wordSim,evidence,queries,score,rank,decide};
 })(typeof window!=='undefined'?window:globalThis);

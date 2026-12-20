@@ -29,6 +29,9 @@ r=run([line('GONEGIRL',26),line('GILLIAN',37),line('FLYNN',35)],[{title:'Gone Gi
 r=run([line('מאיר שלו'),line('עשו')],[{title:'עשו',author:'Meir Shalev'},{title:'עשו',author:'מאיר שלו'}]);assert.equal(r.status,'match');assert.equal(r.best.book.author,'מאיר שלו');
 assert.ok(!S.evidence([line('הספריה החדשה'),line('רומן רוסי')]).words.some(w=>w.text==='החדשה'));
 r=run([line('דויד גרוסמן'),line('סוס אחד')],[{title:'סוס אחד נכנס לבר',author:'דויד גרוסמן'},{title:'עיין ערך אהבה',author:'דויד גרוסמן'}]);assert.equal(r.status,'ambiguous');assert.equal(r.alternatives.length,1);
+{const k=[{code:'7290012345678',words:'',book:{title:'A'}},{code:'7290012345678',words:'',book:{title:'B'}},{code:'',words:'strange vertical cover letters moyes',book:{title:'C'}}];
+ assert.equal(S.recallCode(k,'7290012345678').title,'B');assert.equal(S.recallCode(k,'729'),null);assert.equal(S.recallWords(k,'Strange vertical cover letters').title,'C');assert.equal(S.recallWords(k,'another book entirely here'),null);assert.equal(S.recallWords(k,'moyes'),null)}
+r=run([line('רומן רוסי'),line('מאיר שלו')],[{title:'רומן רוסי',author:'מאיר שלו',pages:0,cover:''},{title:'רומן רוסי',author:'מאיר שלו',pages:380,cover:'https://x/y.jpg'}]);assert.equal(r.status,'match');assert.equal(r.best.book.pages,380);
 // Queries: bounded, marketing text dropped, OR so that one bad word cannot empty the result.
 const q=S.queries(S.evidence([line('#1 NEW YORK TIMES BESTSELLER',30),line('The Midnight'),line('Library'),line('Matt Haig',30)]));
 assert.ok(q.length<=2);assert.ok(/Midnight OR Library/.test(q[0]));assert.ok(!/times|bestseller/i.test(q.join()));

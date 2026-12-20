@@ -13,7 +13,7 @@ async function run(file){
  $('#status').textContent='';out.append(el('div',book?book.title:'No suggestion',{className:'v',dir:'auto'}),el('p',[book?.author,book?.source,verdict,err].filter(Boolean).join(' · '),{dir:'auto'}));
  try{out.append(await overlay(file,rep))}catch{}
  out.append(el('h2','Steps',{style:'margin-top:14px'}),table(['Step','ms','Details'],(rep.steps||[]).map(s=>[s.name,s.ms,Object.entries(s).filter(([k,v])=>!['name','ms'].includes(k)&&v!=='').map(([k,v])=>k+': '+v).join(', ')])));
- if(rep.match?.providers)out.append(el('h2','Catalogs',{style:'margin-top:14px'}),table(['Source','ms','Records','Query'],rep.match.providers.map(p=>[p.name,p.ms,p.error||p.records,p.query])));
+ if(rep.match?.providers)out.append(el('h2','Catalogs',{style:'margin-top:14px'}),table(['Source','ms','Records'],rep.match.providers.map(p=>[p.name,p.ms,p.error||p.records])));
  if(rep.match?.candidates?.length)out.append(el('h2','Candidates',{style:'margin-top:14px'}),table(['Book','Total','Title','Author'],rep.match.candidates.map(c=>[c.title+' / '+c.author,c.score.total,c.score.title,c.score.author])));
  if(rep.lines)out.append(el('h2','Text found',{style:'margin-top:14px'}),table(['Text','%','Reader'],rep.lines.map(l=>[l.text,l.confidence,l.engine])));
  const row=el('tr');[runs.length,(book?.title||'-')+' ('+verdict+')',expected?(rep.correct?'Yes':'No'):'-',((rep.totalMs||0)/1000).toFixed(1)+' s'].forEach(c=>row.append(el('td',String(c),{dir:'auto'})));$('#log tbody').append(row);$('#share').disabled=!navigator.canShare;$('#save').disabled=false;
@@ -25,6 +25,6 @@ const report=()=>file('scan-report-'+stamp()+'.json',{engine:Scanner.VERSION,dev
 $('#shoot').onclick=()=>$('#camera').click();$('#pick').onclick=()=>$('#files').click();
 for(const id of ['#camera','#files'])$(id).onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)all(f)};
 $('#save').onclick=()=>save(report());$('#share').onclick=async()=>{const f=report();try{if(navigator.canShare({files:[f]}))await navigator.share({files:[f]});else save(f)}catch(e){if(e.name!=='AbortError')save(f)}};
-$('#fix').onclick=()=>{let d=[];try{d=JSON.parse(localStorage.getItem('serialreader-scan-feedback')||'[]')}catch{}if(!d.length){$('#status').textContent='No confirmed scans on this device yet.';return}save(file('scan-corrections-'+stamp()+'.json',d))};
+$('#fix').onclick=()=>{const d=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('serialreader-scan-feedback'))d.push(...JSON.parse(localStorage.getItem(k)||'[]'))}}catch{}if(!d.length){$('#status').textContent='No confirmed scans on this device yet.';return}save(file('scan-corrections-'+stamp()+'.json',d))};
 Scanner.prewarm();
 })();

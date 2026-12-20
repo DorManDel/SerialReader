@@ -49,7 +49,7 @@ async function suggest(){const b=formBook(),box=$('#cover-options');if(!b.title.
  const author=b.author==='Unknown author'?'':b.author.split(',')[0];
  await Promise.allSettled([
   (async()=>{const j=await getJson('https://openlibrary.org/search.json?title='+E(b.title)+(author?'&author='+E(author):'')+'&limit=3&fields=title,key,cover_i,first_publish_year');ok=true;for(const d of j.docs||[])if(d.cover_i>0)add(ol(d.cover_i),d.title);const work=(j.docs||[]).find(d=>/^\/works\/OL\d+W$/.test(d.key));if(work){const e=await getJson('https://openlibrary.org'+work.key+'/editions.json?limit=60');for(const x of e.entries||[])for(const n of (x.covers||[]).slice(0,1))if(n>0)add(ol(n),[x.title,x.publish_date].filter(Boolean).join(' · '))}})(),
-  (async()=>{const j=await getJson('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&q='+E(b.isbn?'isbn:'+b.isbn:b.title+' '+author));ok=true;for(const x of Scanner.fromGoogle(j))add(x.cover,x.title)})()]);
+  (async()=>{const g=Catalogs.registry.find(p=>p.id==='google'),r=b.isbn?await g.byISBN(b.isbn):await g.byTitle(b.title,author);ok=true;for(const x of r)add(x.cover,x.title)})()]);
  if($('#cover-options')!==box||!box)return;
  box.innerHTML=out.length?'<div class="cover-options">'+out.map(o=>'<button type="button" data-cover="pick" data-url="'+escape(o.url)+'" title="'+escape(o.label)+'" aria-label="Use cover: '+escape(o.label)+'"><img src="'+escape(o.url.replace('-L.jpg','-M.jpg'))+'" alt="" loading="lazy" referrerpolicy="no-referrer"></button>').join('')+'</div>':'';refresh(out.length?'Choose an edition. Catalog covers also appear on your other devices.':ok?'No catalog cover found. Use a photo or an image link.':'Catalogs are unavailable right now. Use a photo or an image link.')}
 
