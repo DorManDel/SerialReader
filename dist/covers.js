@@ -42,7 +42,9 @@ function base(){const side=edit.turn%2,w=side?edit.bmp.height:edit.bmp.width,h=s
 /* Slider 0 = whole image visible, 100 = four times the filled frame. */
 function syncZoom(){const b=base(),z=$('#cover-zoom');if(z)z.value=100*Math.log(edit.zoom/b.fit)/Math.log(4*b.fill/b.fit)}
 function paint(c=$('#cover-canvas')){if(!edit||!c)return;const b=base(),w=b.w*edit.zoom,h=b.h*edit.zoom,mx=Math.abs(w-W)/2,my=Math.abs(h-H)/2;edit.x=Math.max(-mx,Math.min(mx,edit.x));edit.y=Math.max(-my,Math.min(my,edit.y));const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.translate(W/2+edit.x,H/2+edit.y);x.rotate(edit.turn*Math.PI/2);x.scale(edit.zoom,edit.zoom);x.drawImage(edit.bmp,-edit.bmp.width/2,-edit.bmp.height/2)}
-function apply(){const c=$('#cover-canvas');paint(c);c.toBlob(blob=>{if(!blob||!$('#cover-editor'))return;pending={blob};closeEditor();refresh()},'image/jpeg',.86)}
+/* Saving the form right after "Use image" waits for the image instead of losing it. */
+let making=null;
+function apply(){const c=$('#cover-canvas');if(!c)return;paint(c);making=new Promise(done=>c.toBlob(blob=>{making=null;if($('#cover-editor')){if(blob)pending={blob};closeEditor();refresh()}done(blob?{blob}:null)},'image/jpeg',.86))}
 
 /* ---- catalog suggestions: other editions of the same work ---- */
 async function suggest(){const b=formBook(),box=$('#cover-options');if(!b.title.trim()&&!b.isbn){refresh('Enter a title first.');return}refresh('Searching catalog covers…');const E=encodeURIComponent,seen=new Set(),out=[],add=(url,label)=>{url=validUrl(url);if(url&&!seen.has(url)&&out.length<18){seen.add(url);out.push({url,label})}},ol=n=>'https://covers.openlibrary.org/b/id/'+n+'-L.jpg';let ok=false;
@@ -64,7 +66,7 @@ function refreshReset(){const p=pending;pending=p?.reset?{reset:true}:p;const b=
 document.addEventListener('change',e=>{if(['cover-file','cover-camera'].includes(e.target.id)){const f=e.target.files?.[0];e.target.value='';if(f)openEditor(f)}if(e.target.matches('#book-form [name=cover]')){if(validUrl(e.target.value)||!e.target.value){pending=loaded.has($('#book-form').dataset.id)||pending?{reset:true}:null;refreshReset()}else refresh('Use an https:// image link.')}});
 document.addEventListener('input',e=>{if(e.target.id==='cover-zoom'&&edit){const b=base();edit.zoom=b.fit*Math.pow(4*b.fill/b.fit,e.target.value/100);paint()}});
 /* Called after the book itself is saved. */
-async function commit(id){const p=pending;pending=null;closeEditor();if(!p)return;try{if(p.reset)await drop(id);else await put(id,p.none?{none:true}:{blob:p.blob});render()}catch{notify('The book was saved, but its cover image could not be stored on this device.')}}
+async function commit(id){const wait=making,before=pending;pending=null;const p=wait?await wait:before;if(wait)pending=null;closeEditor();if(!p)return;try{if(p.reset)await drop(id);else await put(id,p.none?{none:true}:{blob:p.blob});render()}catch{notify('The book was saved, but its cover image could not be stored on this device.')}}
 window.Covers={get:id=>loaded.get(id),reload,panel,attach,commit,drop,exportAll,importAll};
 if('indexedDB'in window)reload();
 })();

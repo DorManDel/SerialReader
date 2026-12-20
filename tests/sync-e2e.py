@@ -1,6 +1,7 @@
 """Two people, two devices, the real app and the real Firebase SDK against local emulators. No live project, no credentials.
 Run inside: firebase emulators:exec --only auth,firestore --project demo-serialreader "python tests/sync-e2e.py"
-Only sign-in is replaced: the Google popup becomes an emulator test credential."""
+Only sign-in is replaced: the Google popup becomes an emulator test credential.
+FAKE=1 runs the same scenarios against tests/fake_cloud.py: no Java, seconds instead of minutes, but it proves less. CI uses the emulators."""
 import os,json,threading,http.server,functools,urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -19,6 +20,13 @@ def admin(method,path,body=None):
     return json.loads(urllib.request.urlopen(r).read() or '{}')
 def invite(uid):admin('PATCH','members/'+uid,{'fields':{'active':{'booleanValue':True}}})
 def stored(uid):return [d['fields'] for d in admin('GET',f'users/{uid}/books').get('documents',[])]
+FAKE=bool(os.environ.get('FAKE'))
+if FAKE:
+    import fake_cloud;srv.RequestHandlerClass=functools.partial(fake_cloud.Handler,directory=str(ROOT/'dist'));admin=fake_cloud.admin
+def accounts():
+    if FAKE:return list(fake_cloud.users.values())
+    return [u['localId'] for u in json.loads(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/{P}/accounts:query',data=b'{}',headers={'Authorization':'Bearer owner','Content-Type':'application/json'})).read())['userInfo']]
+expect.set_options(timeout=20000)
 with sync_playwright() as pw:
     br=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
     def device(who,net=None):
@@ -26,8 +34,9 @@ with sync_playwright() as pw:
         cx=br.new_context(service_workers='block',viewport={'width':390,'height':844},accept_downloads=True);cx.set_default_timeout(20000)
         def route(r):
             u=r.request.url
-            if net['down'] and not u.startswith((base,'blob:')):return r.abort()
+            if net['down'] and (not u.startswith((base,'blob:')) or '/fake/' in u):return r.abort()
             if u.endswith('/firebase-config.js'):return r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG='+json.dumps({'apiKey':'demo','appId':'demo','projectId':P,'authDomain':'localhost'}))
+            if FAKE and u.startswith(SDK):return r.fulfill(body=fake_cloud.SDK[u.rsplit('/',1)[1]],**JS)
             if u==SDK+'firebase-auth.js':return r.fulfill(body=AUTH,**JS)
             if u==SDK+'firebase-firestore.js':return r.fulfill(body=STORE,**JS)
             if u.startswith((base,'blob:',SDK,'http://127.0.0.1:')):return r.continue_()
@@ -41,7 +50,9 @@ with sync_playwright() as pw:
     edit=lambda pg,js:pg.evaluate("()=>{const b=t=>state.books.find(x=>x.title===t);"+js+";rebuildIndex();persist('t');render()}")
     get=lambda pg,t,k:pg.evaluate("([t,k])=>state.books.find(x=>x.title===t)?.[k]",[t,k])
     def becomes(pg,t,k,v):pg.wait_for_function("([t,k,v])=>state.books.find(x=>x.title===t)?.[k]===v",arg=[t,k,v],timeout=60000)
-    def settled(pg):pg.wait_for_function("document.querySelector('#sync-label').textContent==='Synced'",timeout=90000)
+    def settled(pg):
+        try:pg.wait_for_function("document.querySelector('#sync-label').textContent==='Synced'",timeout=90000)
+        except Exception:raise AssertionError(str(pg.evaluate("[serialCloud.status(),serialCloud.health(),serialCloud.snapshot()]")))
     def saved(pg):pg.evaluate("serialCloud.settled()")
     def sign_in(pg):pg.locator('.top-actions [data-action=data]').click();pg.locator('[data-cloud=in]').click()
     def ready(pg):expect(pg.locator('#cloud-status')).to_have_text('Synced');pg.locator('#dialog [data-action=close]').first.click()
@@ -50,7 +61,7 @@ with sync_playwright() as pw:
     def add(pg,t):pg.locator('.add-btn').click();pg.locator('[data-sr=manual]').click();pg.locator('[name=title]').fill(t);pg.locator('[name=author]').fill('QA');pg.locator('#book-form [type=submit]').click()
     titles=lambda pg:sorted(pg.locator('.book-heading').all_inner_texts())
     c1,phone=device('dor');sign_in(phone);expect(phone.locator('#cloud-status')).to_have_text('Access denied');assert phone.locator('.book-card').count()==0
-    me=json.loads(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/{P}/accounts:query',data=b'{}',headers={'Authorization':'Bearer owner','Content-Type':'application/json'})).read())['userInfo'][0]['localId'];c1.close()
+    me=accounts()[0];c1.close()
     print('PASS: an account that was not invited sees nothing');invite(me)
     c1,phone=device('dor');sign_in(phone);ready(phone);assert titles(phone)==[],'demo books must not enter the private library'
     c2,laptop=device('dor');sign_in(laptop);ready(laptop);assert uid(phone)==uid(laptop)==me
@@ -60,7 +71,7 @@ with sync_playwright() as pw:
     laptop.evaluate("{const b=state.books[0];b.notes='from laptop';persist('t')}");synced(laptop);assert titles(laptop)==['Shared']
     c1.set_offline(False);expect(laptop.locator('.book-heading')).to_have_count(2,timeout=60000);synced(phone);phone.wait_for_function("state.books.some(b=>b.notes==='from laptop')");assert titles(phone)==titles(laptop)==['Offline book','Shared'];print('PASS: offline edit is kept while the page is open, then both sides merge')
     c3,other=device('partner');sign_in(other);expect(other.locator('#cloud-status')).to_have_text('Access denied');c3.close()
-    ids=[u['localId'] for u in json.loads(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/{P}/accounts:query',data=b'{}',headers={'Authorization':'Bearer owner','Content-Type':'application/json'})).read())['userInfo']];them=next(i for i in ids if i!=me);invite(them)
+    ids=accounts();them=next(i for i in ids if i!=me);invite(them)
     c3,other=device('partner');sign_in(other);ready(other);assert titles(other)==[];add(other,'Private to partner');synced(other);phone.wait_for_timeout(800);assert 'Private to partner' not in titles(phone) and len(stored(them))==1;print('PASS: the second account is isolated in both directions')
     phone.get_by_role('button',name='Open Shared').click();phone.locator('[data-action=delete]').click();phone.locator('[data-action=confirm-delete]').click();expect(laptop.locator('.book-heading')).to_have_text(['Offline book']);synced(phone);assert len(stored(me))==1 and len(stored(them))==1;print('PASS: a deletion reaches the other device and only that book')
     import struct,zlib,tempfile;c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));img=Path(tempfile.mkdtemp())/'c.png';img.write_bytes(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',60,90,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\0'+b'\xdc\x14\x14'*60)*90))+c(b'IEND',b''))
@@ -78,8 +89,8 @@ with sync_playwright() as pw:
     edit(phone,f"b('{T}').rating=5");saved(phone);phone=reopen(c1);becomes(phone,T,'rating',5);assert get(laptop,T,'current')==120
     back(c1,phone);settled(phone);becomes(laptop,T,'current',80);becomes(laptop,T,'rating',5);print('PASS: edits made offline survive closing twice, then sync by themselves; going back in pages is kept')
     # different fields on both devices merge; the same field asks
-    for first,second,n in ((phone,laptop,1),(laptop,phone,2)):
-        cf,cs=(c1,c2) if first is phone else (c2,c1);cut(c1,phone);cut(c2,laptop)
+    for n in (1,2):
+        first,second=(phone,laptop) if n==1 else (laptop,phone);cf,cs=(c1,c2) if first is phone else (c2,c1);cut(c1,phone);cut(c2,laptop)
         edit(phone,f"b('{T}').current={100+n};b('{T}').liked={'true' if n==1 else 'false'}");edit(laptop,f"b('{T}').current={50+n};b('{T}').isbn='978000000000{n}'");saved(phone);saved(laptop)
         mine,theirs=(50+n,100+n) if second is laptop else (100+n,50+n)
         back(cf,first);settled(first);back(cs,second);second.wait_for_function("serialCloud.snapshot().conflicts.length===1",timeout=60000)
