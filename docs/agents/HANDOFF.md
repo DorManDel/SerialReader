@@ -1,9 +1,11 @@
-# Handoff | 2026-12-19 | last update: Claude
+# Handoff | 2026-12-20 | ChatGPT checkpoint on Claude baseline
 **State:** production is R0.5 from `main`. PR #2 (Firebase, first OCR) is an open draft. Branch `fix/r064-scan-reliability` sits on top of PR #2 and holds the scanner fix. Nothing was merged or deployed to production.
 
 **Read next:** docs/DECISIONS.md for what waits on Dor, docs/agents/EXCHANGE.md for the discussion, docs/SCANNER.md for design and numbers.
 
-**Next step:** Dor decides P1 to P6. Then test on a real Android phone and iPhone, and benchmark OCR engines on the private photo set.
+**Next step:** Read approved D9-D11 in DECISIONS.md. Prepare scanner/cover/sync preview and real device acceptance plan. Remaining P1-P8 are not automatically approved. Independently propose the safest scanner-only release path, benchmark OCR, test with private Hebrew/English phone photos, complete Firebase live gates. No merge or production deploy before Dor approval.
+
+**Jira:** ChatGPT created DEH-29 (High, Backlog, proj-serialreader) and updated DEH-7 via signed-in browser. Native connector still lacks personal-site grant. Reconcile work items below with DEH-29 instead of creating duplicate projects; record responsible actor, status, dependencies, PR and test evidence. Verify Claude native connector independently. No permission changes. Add cover management and production release gates to the work list.
 
 ## Work items (ready for Jira, no SerialReader project exists there yet)
 | # | Title | Type | State |
