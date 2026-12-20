@@ -34,6 +34,7 @@ jobs:
       - run: python tests/covers.py
       - run: python tests/durability.py
       - run: python tests/progress.py
+      - run: python tests/ui.py
   sync:
     runs-on: ubuntu-latest
     steps:

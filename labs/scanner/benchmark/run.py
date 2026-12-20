@@ -9,6 +9,14 @@ dist,images,mods,out=[Path(a).resolve() for a in sys.argv[1:5]];conds=sys.argv[5
 fx=json.loads((Path(__file__).parent/'fixtures.json').read_text())
 norm=lambda s:re.sub(r'[^\w]+',' ',''.join(c for c in unicodedata.normalize('NFKD',s.lower()) if not unicodedata.combining(c)).replace("'",'').replace('׳','')).split()
 def search(q):
+    raw=parse_qs(q).get('q',[''])[0]
+    if 'title:' in raw: # phrase searches: every title word must be there, and one of the author words if given
+        out=[]
+        for t,a in fx['catalog']:
+            T,A=set(norm(t)),set(norm(a))
+            for c in re.findall(r'\(title:(\S+) AND author:\(([^)]*)\)\)|title:\(([^)]*)\)',raw):
+                if (c[0] and set(norm(c[0]))<=T and A&set(norm(c[1].replace(' OR ',' ')))) or (c[2] and (set(norm(c[2].replace(' AND ',' ')))<=T if ' OR ' not in c[2] else T&set(norm(c[2].replace(' OR ',' '))))):out.append((t,a));break
+        return {'numFound':len(out),'docs':[{'title':t,'author_name':[a],'key':'/works/OL1W'} for t,a in out[:20]]}
     p=parse_qs(q);text=' '.join(p.get('q',[])+p.get('title',[])+p.get('author',[]));ors=' OR ' in text;terms=set(norm(text.replace(' OR ',' ')));rows=[]
     df=lambda t:sum(t in norm(x+' '+y) for x,y in fx['catalog'])
     for t,a in fx['catalog']:

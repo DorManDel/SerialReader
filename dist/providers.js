@@ -88,7 +88,7 @@ function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Heb
 /* A printed name as author, and any strong word in the title: finds the book when part of the title was misread. */
 const nliNames=(rows,words)=>rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w))).filter(r=>r.length>1&&r.length<4&&!r.some(w=>ScanCore.isStop(w))).slice(0,3).map(r=>{const T=words.map(word).filter(w=>!r.includes(w)).slice(0,6);return T.length?'('+r.map(w=>'alma.creator='+w).join(' and ')+' and ('+T.map(w=>'alma.title='+w).join(' or ')+'))':''}).filter(Boolean);
 /* Translations carry the Hebrew title as a side note, so only records titled in Hebrew are kept. */
-async function nliSearch(rows,words,found,note,names_=rows){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
+async function nliSearch(rows,words,found,note,names_=rows){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,5);let failed=null;
  const names=found?nliNames(names_,words):[],steps=[...nliLines(rows),...(names.length?['('+names.join(' or ')+') and alma.mms_material_type=BK']:[]),...(loose.length?[nliPairs(loose)]:[])];
  /* For a scan the steps run side by side and the first convincing answer wins. A typed search keeps the order. */
  if(found){const out=[];let good=0;await new Promise(ok=>{let left=steps.length;if(!left)ok();for(const q of steps)nli(q,20,7000,note).then(r=>{good++;out.push(...he(r));if(found(out))ok()},e=>{failed=e}).finally(()=>{if(!--left)ok()})});if(!good&&failed)throw failed;return out}
@@ -99,11 +99,12 @@ const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCor
 const nationalLibrary={id:'nli',name:'National Library of Israel',enabled:()=>root.SERIALREADER_ENV?root.SERIALREADER_ENV.nli:true,
  byISBN:isbn=>nli('alma.isbn='+isbn,3,8000),
  primary:ev=>ev.hebrew,
- /* Longer words are rarer, so they find the book with fewer unrelated records. */
- async byWords(ev,found,note){const words=ev.main.map(w=>w.raw).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,7),strong=hebrewWords([...ev.main].sort((a,b)=>b.weight*Math.min(b.text.length,7)-a.weight*Math.min(a.text.length,7)).map(w=>w.raw)).slice(0,4);return words.length?nliSearch(ScanCore.phrases(ev,4),[...strong,...words.filter(w=>!strong.includes(w))],found||(()=>false),note,ev.rows.filter(r=>!r.hint).map(r=>cut(r.text))):[]},
+ /* The largest words, then longer ones: those are rarer and bring fewer unrelated records. */
+ async byWords(ev,found,note){const words=ev.main.map(w=>w.raw).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,7),rare=hebrewWords([...ev.main].sort((a,b)=>b.weight*Math.min(b.text.length,7)-a.weight*Math.min(a.text.length,7)).map(w=>w.raw)),strong=[...new Set([...words.slice(0,3),...rare])].slice(0,5);return words.length?nliSearch(ScanCore.phrases(ev,4),[...strong,...words.filter(w=>!strong.includes(w))],found||(()=>false),note,ev.rows.filter(r=>!r.hint).map(r=>cut(r.text))):[]},
  async byTitle(title,author){const words=hebrewWords(cut(title+' '+author));return words.length?nliSearch([cut(title),cut(author)],words):[]}};
 
-const registry=[openLibrary,nationalLibrary,wikidata,googleBooks],active=method=>registry.filter(p=>p[method]&&p.enabled());
+const registry=[openLibrary,nationalLibrary,wikidata,googleBooks],/* Sources switched off in the Scanner Lab, to measure what each one adds. */
+ skip=new Set(),active=method=>registry.filter(p=>p[method]&&p.enabled()&&!skip.has(p.id));
 /* Ask every enabled provider. Each answer is reported as it arrives; one failure never hides the others. */
 /* state() is asked after every answer: 'settled' ends the wait at once, 'match' after a short grace for a rival to appear. Otherwise it ends when the sources that matter for this
    script have answered, or after the soft limit if there is something to show. Late answers stay in the cache. */
@@ -124,5 +125,5 @@ async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw E
  const rest=Object.values(got);return clean({...best,isbn,author:best.author||rest.find(b=>b.author)?.author,pages:best.pages||rest.find(b=>b.pages)?.pages,cover:best.cover||rest.find(b=>b.cover)?.cover})}
 async function byTitle(title,author=''){const books=[],online=await ask('byTitle',[title,author],{onRecords:r=>books.push(...r)});if(!online)throw Error('Catalogs are unavailable. Try again online or enter details manually.');return books.filter(b=>b.title&&b.author)}
 
-root.Catalogs={registry,ask,preconnect,byISBN,byTitle,isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson,hebrewWords,nliPairs,nliLines,fromOpenLibrary,fromGoogle,fromNLI};
+root.Catalogs={registry,skip,ask,preconnect,byISBN,byTitle,isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson,hebrewWords,nliPairs,nliLines,fromOpenLibrary,fromGoogle,fromNLI};
 })(typeof window!=='undefined'?window:globalThis);

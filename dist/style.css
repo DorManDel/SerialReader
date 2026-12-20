@@ -28,3 +28,16 @@ main{max-width:1600px;margin:auto;padding:35px 34px 80px}.page-head{display:flex
 @media(pointer:coarse){.iconbtn,.favorite,.view-toggle button,.star-picker button,.add-btn{position:relative}.favorite{position:absolute}.iconbtn::after,.favorite::after,.add-btn::after{content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}.view-toggle button::after,.star-picker button::after{content:"";position:absolute;inset:-6px 0}}
 /* D16: shown only when chosen in Settings */
 .show-goal .mini-goal{display:block}
+/* One scroll area per dialog: the frame never scrolls, its content does, and the page behind stays still */
+dialog{overflow:hidden}.dialog-inner{max-height:calc(100dvh - 34px);overscroll-behavior:contain}
+.page-locked,.page-locked body{overflow:hidden}.page-bar{scrollbar-gutter:stable}
+/* Scrollbars in the colors of the theme, inside the rounded corners */
+@supports not selector(::-webkit-scrollbar){html,.dialog-inner,.table-wrap,textarea{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 42%,transparent);border:3px solid transparent;border-radius:100px;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}::-webkit-scrollbar-corner{background:transparent}.dialog-inner::-webkit-scrollbar-track{margin:18px 0}
+/* One line weight for every icon, whatever its size */
+i[data-icon] svg *,.intake-symbol svg *,.destination-toggle svg *,.intake-destination svg *{vector-effect:non-scaling-stroke}i[data-icon] svg,.intake-option .intake-symbol i svg,.destination-toggle svg,.intake-destination svg{stroke-width:1.6}
+.brandmark:has(img){background:none}.brandmark img{width:100%;height:100%;display:block}
+/* List view fits the screen: genre and reading time (and the rating on phones) are in the book itself */
+@media(max-width:800px){.table-wrap table{min-width:0}.table-wrap th:is(:nth-child(3),:nth-child(6)),.table-wrap td:is(:nth-child(3),:nth-child(6)){display:none}.table-wrap :is(th,td){padding:10px 8px}.table-wrap .list-book :is(strong,.muted){overflow-wrap:anywhere}.table-wrap .list-book>div:last-child{min-width:0}}
+@media(max-width:560px){.table-wrap th:nth-child(4),.table-wrap td:nth-child(4){display:none}}
+@media(max-width:560px){.table-wrap .reorder{flex-direction:column}.table-wrap :is(th,td){padding:10px 6px}}.checkline input{flex:none}
