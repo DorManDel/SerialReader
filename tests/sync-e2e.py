@@ -100,6 +100,8 @@ with sync_playwright() as pw:
         second.locator('.top-actions [data-action=data]').click();second.locator('[data-choice=mine]').click();becomes(phone,T,'current',mine);becomes(laptop,T,'current',mine);settled(second);assert second.locator('[data-choice]').count()==0
         second.locator('#dialog [data-action=close]').first.click();settled(phone);settled(laptop)
     print('PASS: simultaneous edits merge by field in both reconnect orders; a real conflict waits, survives a restart, and is resolved by choice')
+    # an open form does not undo what arrives from the other device
+    phone.get_by_role('button',name='Open '+T,exact=True).click();edit(laptop,f"b('{T}').notes='while the form is open'");becomes(phone,T,'notes','while the form is open');expect(phone.locator('#book-form')).to_be_visible();phone.locator('[name=minutes]').fill('45');phone.locator('#book-form [type=submit]').click();becomes(laptop,T,'minutes',45);assert get(phone,T,'notes')==get(laptop,T,'notes')=='while the form is open';settled(phone);print('PASS: saving an open form keeps edits that arrived meanwhile')
     # delete against edit
     cut(c1,phone);edit(phone,f"b('{T}').notes='edited while deleted'");saved(phone);edit(laptop,f"state.books=state.books.filter(x=>x.title!=='{T}')");settled(laptop);back(c1,phone)
     phone.wait_for_function("serialCloud.snapshot().conflicts[0]?.field==='*deleted-there'",timeout=60000);assert stored(me)==[];phone.locator('.top-actions [data-action=data]').click();phone.locator('[data-choice=mine]').click();becomes(laptop,T,'notes','edited while deleted');phone.locator('#dialog [data-action=close]').first.click();settled(phone)

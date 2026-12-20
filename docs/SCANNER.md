@@ -1,7 +1,7 @@
 # Scanner: how it works and what was measured
 Goal: one photo, one reliable suggestion, or an honest "not certain". No paid services, photos never leave the device.
 
-## Engine (R0.7, `dist/scanner.js`)
+## Engine (0.8.1, `dist/scanner.js`)
 One engine for the app and the Scanner Lab (`/scanner-lab.html`). The app adds dialogs and saving; the Lab adds diagnostics and never writes.
 
 | Part | File | Replaceable on its own |
@@ -9,17 +9,57 @@ One engine for the app and the Scanner Lab (`/scanner-lab.html`). The app adds d
 | Barcode | `scanner.js`: ZXing-C++ for photos, the phone's own detector for live video when it has one | Yes |
 | Text detection and Latin reading | `ocr-paddle.js`: PP-OCRv4 on onnxruntime-web, in a worker | Yes |
 | Hebrew reading | `scanner.js`: Tesseract reads each line that PP-OCR found but was unsure about | Yes |
-| Catalogs | `scanner.js`: Open Library, National Library of Israel, Google Books | Yes, each can fail alone |
+| Catalogs | `providers.js`: see PROVIDERS.md | Yes, each can fail alone |
 | Matching and decision | `scan-core.js`: pure functions | Yes |
-| Confirmed corrections | `intake.js`: kept on the device, text only, exportable from the Lab | Not used for matching yet |
+| Confirmed corrections | `intake.js`: kept on the device, text only, exportable from the Lab | Recognizes a book you confirmed before |
 
 1. A valid ISBN ends the scan and goes to the catalogs.
 2. Otherwise the cover text is read and every catalog record is scored against all of it.
 3. `match` needs title and author evidence and a lead over the next book. Then one tap on "Add" saves. `ambiguous` offers up to four books. `none` opens the fields filled with the best reading.
 
-First use downloads about 19 MB compressed, plus Tesseract's Hebrew files when Hebrew is found. Then the browser cache serves it. It is skipped ahead of time when the phone is in data-saver mode.
+First use downloads about 19 MB, plus Tesseract's Hebrew files when Hebrew is found. Then the browser cache serves it. It is skipped ahead of time when the phone is in data-saver mode.
 
-## Results, 2026-12-20
+## Results for 0.8.1, 2026-12-20
+### Difficult photos, same 20 pictures for every version
+Synthetic covers (10 English, 10 Hebrew; 18 in the catalog, 2 not), frozen catalog, `make_covers.py` and `run.py`. Right first result out of 18, and in brackets confident suggestions that were right:
+
+| Condition | R0.6.3 | R0.6.4 | 0.8.1 |
+|---|---|---|---|
+| Out of focus | 14 (0) | 18 (9) | 17 (11) |
+| Camera shake | 13 (0) | 17 (2) | 17 (2) |
+| Glare | 5 (0) | 4 (0) | **13 (9)** |
+| Perspective | 8 (0) | 12 (11) | **18 (15)** |
+| Low light | 9 (0) | 12 (7) | **17 (16)** |
+| Turned 10 to 14 degrees | 1 (0) | 4 (1) | **17 (16)** |
+| Several at once | 1 (0) | 0 (0) | **14 (9)** |
+| Unusual lettering | 10 (0) | 14 (11) | 14 (12) |
+
+No version made a confident wrong suggestion here, and all rejected the two missing books. 0.8.0 had 8 in the turned condition; straightening the photo first raised it to 17. The scorer ignores a leading "The".
+
+### Real cover art, live catalogs, National Library off as in production (`live2.js`, commit `2b05e55`)
+| Set | First result right | Among the options | Confident and right | Confident and wrong | Median |
+|---|---|---|---|---|---|
+| English, new set `heldout3`, first run on 0.8.0 | 15 of 20 | 15 | 13 | **1** | 4.5 s |
+| Same set after the fix, no longer unseen | 16 of 20 | 16 | 14 | 0 | 3.5 s |
+| English, used for tuning | 34 of 40 | 36 | 30 | 0 | 4.5 s |
+| Hebrew, used for tuning | 13 of 22 | 14 | 10 | 0 | 5.7 s |
+
+The honest number for new English books is the first row. The wrong one: the cover of one novel advertises an earlier novel by the same author, and that one was suggested. Advertised titles are now ignored, and large text that a candidate cannot explain blocks a confident match.
+Times are longer than for 0.7 (2.4 s and 1.7 s). The test ran in a hidden browser tab, and Open Library is now asked at most once a second, as it requests. The two causes were not separated.
+
+### Cost on the device
+| | Measured |
+|---|---|
+| First download | About 18.6 MB: text models 14.3, runtime 3.9, barcode 0.4. Plus Tesseract and its Hebrew data only when Hebrew is found |
+| First scan after opening, files already on disk | 4 to 8 s on a shared 2-core machine, mostly starting the models |
+| Next scans | 0.7 to 2 s |
+| Next scans with the page slowed 4 times | 1.0 to 2.1 s. The text reader runs in a worker, which this setting does not slow, so a real phone will be slower |
+| Peak memory of the browser process | About 630 MB after five scans. **Risk on older phones**, to check on a device |
+
+When a scan does not succeed, the reader gets similar books, the recognized text in editable fields, ISBN entry, or another photo. Reports from the Lab hold text, scores and times, no image.
+**Not measured:** any physical phone, real photos, Safari, battery.
+
+### R0.7.0 results, earlier on 2026-12-20
 Real cover art, live catalogs (`labs/scanner/benchmark/live2.js`, English `d3557e8`, Hebrew `546cde6`):
 
 | Set | First result right | Shown among options | Confident and right | Confident and wrong | Median time |
@@ -39,13 +79,9 @@ Text reading alone, 40 English covers, share of words found: title 47% with Tess
 
 Barcodes, 60 simulated 12-megapixel back covers (`make_barcodes.py`): the previous reader found 7, ZXing-C++ found 46, with no wrong number from either. Most of the remaining misses are small barcodes that are blurred or turned sideways.
 
-## Catalogs checked
-- **National Library of Israel**: its public catalog server (Alma SRU) answers browsers without a key. ISBN lookups took about 0.2 s and accept both ISBN lengths. 18 of 20 sampled Hebrew titles returned a related record. The library documents catalog access for other libraries, and its separate API needs a personal key. We found no statement about public apps, so ask the library before production (P11).
-- **Google Books** still answers 429 without a key. It is optional now.
-- **Danacode and store numbers** are not ISBNs. The app now says so instead of failing silently. No authorized free lookup was found, and nothing is scraped.
 
 ## Limits
-- Vertical titles, handwriting-style lettering and very stylized Hebrew are often missed.
+- Vertical titles on an upright cover, handwriting-style lettering and very stylized Hebrew are often missed.
 - Covers in other languages find the book only under that language's title.
 - PP-OCR needs WebAssembly SIMD. Without it, the previous Tesseract path runs.
 
@@ -70,6 +106,7 @@ Barcodes, 60 simulated 12-megapixel back covers (`make_barcodes.py`): the previo
 | R0.6.6 lab | `labs/scanner/archive/` | Imported unchanged, SHA-256 0be6af3f... |
 | R0.6.4 | `fix/r064-scan-reliability`, PR #3 | Matching core, automatic lookup, ZXing |
 | R0.7.0 | `feature/r07-scanner` | Shared engine, PP-OCRv4, Hebrew lines, National Library |
+| 0.8.1 | `feature/r07-production-readiness` | Source registry, Wikidata, straightening, recall of confirmed books |
 
 The lab number (R0.6.6) is ahead of the app number (R0.6.4). They are separate tracks. R0.6.5 is mentioned in the lab's code but was not found in Git history.
 

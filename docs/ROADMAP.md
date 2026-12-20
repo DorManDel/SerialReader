@@ -52,3 +52,6 @@ Dor approved D9-D11 in DECISIONS.md. The first usable release gate supersedes ol
 
 ## Status after the R0.7 sprint (2026-12-20)
 In review, not merged: shared scan engine and Scanner Lab, cover management (D10), one-tap confirmation (D11), durability fixes, automated sync gates. Waiting: real-phone tests, live sync gates, P9 to P12. Later: cover comparison for books found by author only, use of confirmed corrections in matching, separate SDK, series and quotes.
+
+## Status after the third sprint (2026-12-20)
+In review on PR #7: P9, P10, P12, source registry, scanner 0.8.1, backup version 2, reading progress controls. Next release, by Dor's decision: series management (order, missing volumes) and quotes (SR-39). Later: QA Firebase project for live preview sync, smaller text model, scanner as a separate package.

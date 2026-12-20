@@ -26,7 +26,7 @@ Results are not yet verified; planned entries require implementation.
 | SR-20 | P0 | Storage | Import CSV and verify duplicate handling | Import preview; current records preserved; duplicates skipped. | Ready |
 | SR-21 | P0 | Storage | Connect and write local CSV | Explicit confirmation, correct new rows; fallback on unsupported devices. | Ready |
 | SR-22 | P0 | Storage | Invalid CSV / URL or denied file permission | No overwrite; helpful error or fallback. | Ready |
-| SR-23 | P1 | Storage | Full snapshot restore | Restore all state, validate schema and retain pre-restore checkpoint. | Planned |
+| SR-23 | P1 | Storage | Full snapshot restore | Restore all state, validate schema and retain pre-restore checkpoint. | Pass in Chromium |
 | SR-24 | P0 | Install | Android Add to Home Screen | Correct book-heart icon, standalone launch, retained library. | Ready |
 | SR-25 | P0 | Install | iPhone / iPad Add to Home Screen | Correct icon and standalone launch; instructions available. | Ready |
 | SR-26 | P0 | Install | Desktop install | Chrome/Edge install or browser menu entry; reopen from app list. | Ready |
@@ -34,18 +34,20 @@ Results are not yet verified; planned entries require implementation.
 | SR-28 | P0 | Responsive | Phone 360–430px | No horizontal clipping; menu and dialogs usable. | Ready |
 | SR-29 | P0 | Responsive | Tablet 768–1024px | Layouts and controls comfortable with touch. | Ready |
 | SR-30 | P0 | Responsive | Desktop 1280px and wider | Readable layout; no clipped forms; keyboard focus visible. | Ready |
-| SR-31 | P0 | Security | Signed-out visitor cannot read cloud data | Rules deny unauthorized operations in all collections. | Planned |
-| SR-32 | P0 | Sync | Edit phone, verify desktop update | Same authenticated shared library; exactly one updated record. | Planned |
-| SR-33 | P0 | Sync | Offline edit, reconnect | Pending indicator, eventual confirmed sync, no silent loss. | Planned |
-| SR-34 | P0 | Sync | Concurrent edits and deletion | Document revision strategy and conflict behavior verified. | Planned |
+| SR-31 | P0 | Security | Signed-out visitor cannot read cloud data | Rules deny unauthorized operations in all collections. | Pass on emulators |
+| SR-32 | P0 | Sync | Edit phone, verify desktop update | Same authenticated shared library; exactly one updated record. | Pass on emulators, live open |
+| SR-33 | P0 | Sync | Offline edit, reconnect | Pending indicator, eventual confirmed sync, no silent loss. | Pass on emulators, live open |
+| SR-34 | P0 | Sync | Concurrent edits and deletion | Document revision strategy and conflict behavior verified. | Pass on emulators, live open |
 | SR-35 | P1 | Relationships | Private message delivery | Only intended recipient sees message; read/dismiss controls work. | Planned |
 | SR-36 | P1 | Relationships | Playful invitation | Animation respects reduced motion; real decline and dismiss remain available. | Planned |
 | SR-37 | P1 | Relationships | Partner role boundaries | Partner can send message but cannot edit books unless explicitly authorized. | Planned |
 | SR-38 | P1 | Feedback | Report bug from site | GitHub issue form opens with sanitized diagnostics and user submits. | Planned |
-| SR-39 | P1 | Library | Series and quote manager | Series order and book-linked quotes persist. | Planned |
+| SR-39 | P1 | Library | Series and quote manager | Series order and book-linked quotes persist. | Next release |
 | SR-40 | P0 | Intake | Barcode photo and live scan on iPhone | ISBN is read through ZXing. | Ready, not tested on a device |
 | SR-41 | P0 | Intake | Cover photo, title and author readable | One suggestion under "Is this your book?"; nothing saved before review. | Ready, not tested on a device |
 | SR-42 | P0 | Intake | Cover photo, unclear text | No confident suggestion; options or manual fields. | Ready, not tested on a device |
 | SR-43 | P0 | Covers | Gallery, camera, link, suggestions, crop, rotate, replace, remove | Saved, survives reload, backup and restore. | Pass in Chromium, not tested on a phone |
 | SR-44 | P0 | Sync | Two accounts, two devices, offline, deletion, revoked member | See RELEASE_PLAN.md. | Pass on emulators, live gates open |
 | SR-45 | P0 | Durability | Damaged saved data and full restore | No data lost. | Pass in Chromium |
+| SR-46 | P0 | Reading | Update progress by number, slider, wheel, keys and +/- | All agree; going back is kept; missing total works. | Pass in Chromium, not tested on a phone |
+| SR-47 | P0 | Sync | Edit in airplane mode, close the app, reopen, reconnect | The edit is still there and syncs by itself. | Pass on emulators, live open |

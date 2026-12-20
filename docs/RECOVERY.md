@@ -6,10 +6,31 @@
 | PR #3 + PR #4 | branch `checkpoint/2026-12-20-r064-docs` = `6cf74ca` | Commit recorded |
 | Production design | `docs/recovery/2026-12-20/*.jpg`, demo books only | Captured from the verified files at 1440, 768 and 390 px |
 | Scanner Lab R0.6.6 | `labs/scanner/archive/` | SHA-256 0be6af3f... unchanged |
-| Private library (Firestore) | **No backup made by Claude** | Needs Dor: sign in, Data & sync, JSON backup, keep it outside Git |
+| R0.7 before the sync rewrite | branch `checkpoint/2026-12-20-r07-before-sync` = `2523583` | Commit recorded |
+| Private library (Firestore) | **No backup made by Claude** | Needs Dor: see "Your library" below |
 
 Checkpoints are branches because Claude's environment cannot push tags. Do not commit to them.
 No live data, rules, Firebase setting or Cloudflare setting was changed in this work. R0.7 does not change the Firestore rules or the saved book format.
+
+## Five separate things to recover
+| What | Where it lives | How to bring it back |
+|---|---|---|
+| Source | Git, checkpoint branches | Check out the branch |
+| Website | Cloudflare deployments | Rollback below |
+| Library | Firestore, or this browser in local mode | JSON backup |
+| Custom covers | Only the device where they were added | Included in the JSON backup made **on that device** |
+| Changes not sent yet | The device that made them | Included in a backup made on that device |
+
+## Your library: export before any live test (Dor, 2 minutes)
+1. On the device you use most, open https://feature-r06-firebase-sync.serialreader.pages.dev/ and sign in. Wait for "Synced".
+2. Data & sync > JSON backup. The second account does the same on its own device.
+3. If you also have books on https://serialreader.pages.dev/, export there too. It is a separate library.
+4. Keep the files in a private place. Never in this repository.
+
+## Backup format, version 2
+`format`, `version`, `createdAt`, `contents` (counts) and a SHA-256 `checksum`, then books, goal, themes, view, custom covers, confirmed scans and open choices. Older files without a version still open. A newer version is refused with a message.
+Importing shows what is new, unchanged and different before anything happens. Existing books change only if you tick the box, and a backup of the current library is downloaded first. A damaged file is flagged.
+`tests/durability.py` and `tests/covers.py` prove this with invented data only.
 
 ## Configuration to keep (no secrets)
 - Cloudflare Pages project `serialreader`: production branch `main`, output `dist`, no build command, preview branches limited to `feature/r06-firebase-sync`.

@@ -1,9 +1,33 @@
-# Sync architecture decision (proposed)
-Do not store personal libraries, personal messages or data snapshots in the public GitHub repository. Static deployment can remain public; private data must require authorization against the cloud store itself.
-Recommendation: Firebase Authentication + Cloud Firestore for its optional offline persistence and automatic synchronization. Configure explicit invited users, per-library membership, reader/partner permissions, Security Rules tests, per-book records, updatedAt/server timestamps and revision/conflict policy. The reader owns the library. Partner can compose private messages scoped to authorized recipient; do not grant partner permission to change the library unless requested.
-Offline edits must show pending status; confirmed server acknowledgements drive synced state. Use separate book, quote, series and message documents to avoid global overwrite. Multiple changes to the same document may resolve last-write-wins by default; test and define conflict handling. Keep CSV import/export for interoperability and JSON versioned snapshots for recoverability. Backups must be private and validated.
-Before enabling: account onboarding, authorization tests across accounts, in-app read/unread and dismissal, offline reconnect, device A/B edits, restore rollback, delete propagation and session/signout behavior. No remote messaging or cloud data functionality is active at this stage.
-References:
-- https://firebase.google.com/docs/firestore/manage-data/enable-offline
-- https://firebase.google.com/docs/firestore/security/get-started
-- https://supabase.com/docs/guides/database/postgres/row-level-security
+# How sync works (R0.7)
+Firebase Authentication and Firestore on the free Spark plan, invited accounts only. The rules in `firestore.rules` did not change.
+Code: `dist/sync-core.js` (pure merge), `dist/cloud-sync.js` (device copy, sending, sign-in).
+
+## The idea
+Each device keeps three things per account in IndexedDB: the library as you see it, the last version agreed with the server, and open choices. What is waiting to be sent is the difference between the first two. It is not a list of actions, so sending twice changes nothing and closing the page loses nothing.
+
+| Situation | Result |
+|---|---|
+| Two devices change different details of a book | Both are kept |
+| Two devices change the same detail | The server value is shown, yours is kept, and you choose. Minutes and notes can keep both |
+| You go back in pages | Saved like any other edit. The highest page never wins by itself |
+| Deleted there, edited here (or the reverse) | You choose |
+| A device was away while a book was deleted | The book does not come back |
+| Wrong clock on a device | No effect. Clocks are not compared |
+| The answer to a write is lost | It is checked again. No duplicate |
+| Two tabs | One talks to the server, the others follow |
+| The server refuses one change | It stays on the device, the rest continue |
+
+Every write runs in a transaction that checks that the details being changed still have the value this device started from. Custom covers are separate and are never touched by sync.
+
+## Trusted device (P9, P10)
+The sign-in screen has "This is my device", on by default. On: you stay signed in and the library is stored on the device. Off: you are signed out when the browser session ends, and nothing is stored.
+Signing out deletes this account's copy from the device. If changes have not been sent, it warns first and offers a backup. If access is revoked, the library is hidden at once and unsent changes can still be downloaded until sign-out.
+The copy on the device is not encrypted. Anyone who can unlock the phone or computer and use that browser can read it.
+
+## Limits
+- The app must be open to send. Browsers do not reliably run sync for a closed page.
+- One tab per account needs the Web Locks API. Older browsers let every tab connect, which is safe but wasteful.
+- Emulators and Chromium only so far. Live gates are in RELEASE_PLAN.md.
+
+## Tests
+`npm test` (merge), `npm run test:sync` (real Firebase SDK and emulators, two devices, runs in CI). `FAKE=1 python tests/sync-e2e.py` runs the same scenarios in about a minute without Java, as a development aid only.
