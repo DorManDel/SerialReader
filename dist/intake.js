@@ -63,6 +63,8 @@ function showScanResult(result,guess,txt,code=''){
 /* Confirmed scans stay on this device, per account, as text only. They teach the scanner store barcodes and hard covers. */
 const feedbackKey=()=>'serialreader-scan-feedback:'+(window.serialCloud?.scope?.()||'local');
 function feedback(){try{const old=localStorage.getItem('serialreader-scan-feedback');if(old&&!localStorage.getItem(feedbackKey())){localStorage.setItem(feedbackKey(),old);localStorage.removeItem('serialreader-scan-feedback')}const a=JSON.parse(localStorage.getItem(feedbackKey())||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+/* Backup restore: add scans this device does not have yet. */
+function restoreFeedback(list){const now=feedback(),have=new Set(now.map(f=>f.at)),add=list.filter(f=>f&&typeof f.at==='string'&&typeof f.confirmed?.title==='string'&&!have.has(f.at)).slice(-200).map(f=>({at:f.at,engine:String(f.engine||''),status:String(f.status||''),offered:[],words:String(f.words||'').slice(0,600),code:String(f.code||'').slice(0,40),confirmed:{...catalogClean(f.confirmed),source:'Your earlier scan'}}));if(add.length)try{localStorage.setItem(feedbackKey(),JSON.stringify([...add,...now].slice(-200)))}catch{}}
 const knownScans=()=>feedback().filter(f=>f.confirmed?.title).map(f=>({code:f.code||'',words:f.words||'',book:f.confirmed}));
 function rememberScan(b){if(!lastScan)return;try{localStorage.setItem(feedbackKey(),JSON.stringify([...feedback(),{at:new Date().toISOString(),engine:Scanner.VERSION,...lastScan,confirmed:{title:b.title,author:b.author,isbn:b.isbn,pages:b.pages,cover:validUrl(b.cover),source:'Your earlier scan'}}].slice(-200)))}catch{}lastScan=null}
 

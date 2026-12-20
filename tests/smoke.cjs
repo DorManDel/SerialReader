@@ -29,8 +29,7 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  assert.ok(read('intake.js').includes('getUserMedia'));
  assert.equal(vm.runInContext("guessOCR('0\\n//\\n-').title",ctx),'');
  assert.equal(vm.runInContext("guessOCR('author\\nTitle',[{text:'author',confidence:80,bbox:{y0:0,y1:20}},{text:'Title',confidence:90,bbox:{y0:20,y1:70}}]).title",ctx),'Title');
- assert.ok(read('cloud-sync.js').includes("const keepData=dialogMode==='data'"));
- assert.ok(read('cloud-sync.js').includes("if(keepData)dataDialog()"));
+ assert.ok(read('cloud-sync.js').includes("if(open)dataDialog()"));
  const cameraCtx=vm.createContext({document:{addEventListener(){},querySelector(s){return this.nodes[s]},nodes:{'[data-sr=start-camera]':{},'#capture-cover':{},'#scan-video':{}}},window:{},Scanner:ctx.window.Scanner,Catalogs:ctx.window.Catalogs});
  vm.runInContext(read('intake.js'),cameraCtx);
  vm.runInContext("cameraUI('active')",cameraCtx);

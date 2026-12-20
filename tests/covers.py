@@ -11,6 +11,12 @@ def png(w,h,split):  # left part red, the rest blue: orientation is visible in t
     return b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b'')
 tmp=Path(tempfile.mkdtemp());(tmp/'photo.png').write_bytes(png(400,600,200));(tmp/'other.png').write_bytes(png(400,600,400));(tmp/'bad.png').write_bytes(b'not an image')
 PIXEL="""async()=>{const i=document.querySelector('[data-card] .cover img, .book-card .cover img');if(!i||!i.src.startsWith('blob:'))return null;const b=await createImageBitmap(await (await fetch(i.src)).blob()),c=new OffscreenCanvas(b.width,b.height),x=c.getContext('2d');x.drawImage(b,0,0);const p=(u,v)=>{const d=x.getImageData(b.width*u,b.height*v,1,1).data;return d[0]>d[2]?'red':'blue'};return {w:b.width,h:b.height,tl:p(.1,.1),tr:p(.9,.1),bl:p(.1,.9)}}"""
+def until(pg,ok):  # a promise counts as true in wait_for_function, so poll from here
+    for _ in range(100):
+        v=pg.evaluate(PIXEL)
+        if v and ok(v):return v
+        pg.wait_for_timeout(100)
+    raise AssertionError(v)
 with sync_playwright() as pw:
     br=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
     for size in [(1440,900),(360,800)]:
@@ -40,7 +46,7 @@ with sync_playwright() as pw:
         op();pg.locator('[data-cover=edit]').click();pg.locator('[data-cover=right]').click();pg.locator('[data-cover=apply]').click();pg.locator('#book-form [data-action=close]').click();assert pg.evaluate(PIXEL)==a
         # rotate by a half turn and save
         op();pg.locator('[data-cover=edit]').click();pg.locator('[data-cover=right]').click();pg.locator('[data-cover=right]').click();pg.locator('[data-cover=apply]').click();pg.locator('#book-form button[type=submit]').click()
-        pg.wait_for_function("f=>eval('('+f+')')().then(x=>x&&x.tl==='blue')",arg=PIXEL);b=pg.evaluate(PIXEL);assert (b['tl'],b['tr'])==('blue','red'),b
+        b=until(pg,lambda x:x['tl']=='blue');assert (b['tl'],b['tr'])==('blue','red'),b
         # unreadable file keeps the current cover
         op();choose('bad.png');expect(pg.locator('#cover-note')).to_contain_text('could not be read');pg.locator('#book-form [data-action=close]').click();assert pg.evaluate(PIXEL)==b
         # backup, wipe, restore
