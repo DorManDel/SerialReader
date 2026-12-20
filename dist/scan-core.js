@@ -42,7 +42,7 @@ function layout(lines,size){
  return {kind:'screen',lines:keep,hints:hints.filter(h=>tokens(h).some(w=>!STOP.has(w)))};
 }
 /* Lines of one title are stacked: similar size, little space, overlapping sideways. */
-function stack(rows){const out=[];for(const r of rows.filter(r=>r.box).sort((a,b)=>a.box.y0-b.box.y0)){const h=r.box.y1-r.box.y0,b=out.find(b=>{const l=b.at(-1).box,k=l.y1-l.y0;return Math.max(h,k)/Math.min(h,k)<=1.75&&r.box.y0-l.y1<Math.min(h,k)*.7&&r.box.y0>l.y0+k*.35&&Math.min(r.box.x1,l.x1)-Math.max(r.box.x0,l.x0)>Math.min(r.box.x1-r.box.x0,l.x1-l.x0)*.3});b?b.push(r):out.push([r])}
+function stack(rows){const out=[];for(const r of rows.filter(r=>r.box).sort((a,b)=>a.box.y0-b.box.y0)){const h=r.box.y1-r.box.y0,b=out.find(b=>{const l=b.at(-1).box,k=l.y1-l.y0;return Math.max(h,k)/Math.min(h,k)<=1.5&&r.box.y0-l.y1<Math.min(h,k)*.7&&r.box.y0>l.y0+k*.35&&Math.min(r.box.x1,l.x1)-Math.max(r.box.x0,l.x0)>Math.min(r.box.x1-r.box.x0,l.x1-l.x0)*.3});b?b.push(r):out.push([r])}
  return out.map(b=>({text:b.map(r=>r.text).join(' '),size:Math.max(...b.map(r=>r.size)),lines:b.length})).sort((a,b)=>b.size-a.size)}
 function evidence(input,photo){
  const view=layout(input,photo),lines=view.lines;
