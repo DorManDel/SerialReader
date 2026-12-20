@@ -35,13 +35,14 @@ const NLI='https://nli.alma.exlibrisgroup.com/view/sru/972NNL_INST?version=1.2&o
 const nli=(query,n,timeout)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc(query),timeout).then(fromNLI));
 /* Keep final letters: ScanCore folds them for comparison, the catalog does not. */
 const word=w=>String(w||'').normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
-/* Two matching words, at least one of them in the title, among books cataloged in Hebrew. An author's name alone would flood the result. */
-function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean),T=w=>'alma.title='+w,out=[];for(const a of words)for(const b of words)if(a!==b)out.push('('+T(a)+' and '+(a<b?'(alma.title='+b+' or alma.creator='+b+')':'alma.creator='+b)+')');return (out.length?'('+out.join(' or ')+')':T(words[0]))+' and alma.language_of_cataloging=heb and alma.mms_material_type=BK'}
+/* Two matching words, at least one of them in the title. An author's name alone would flood the result. */
+function nliPairs(list){const words=[...new Set(list.map(word))].filter(Boolean),T=w=>'alma.title='+w,out=[];for(const a of words)for(const b of words)if(a!==b)out.push('('+T(a)+' and '+(a<b?'(alma.title='+b+' or alma.creator='+b+')':'alma.creator='+b)+')');return (out.length?'('+out.join(' or ')+')':T(words[0]))+' and alma.mms_material_type=BK'}
 /* Precise first: one printed line as the title and another as the author, or a title line of two words or more. */
 function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Hebrew}{2}/u.test(w)).slice(0,6)).filter(r=>r.length).slice(0,4),all=(f,r)=>r.map(w=>'alma.'+f+'='+w).join(' and '),out=[];
  L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)out.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)out.push('('+all('title',a)+' and '+all('creator',b)+')')})});
- return out.length?'('+out.join(' or ')+') and alma.language_of_cataloging=heb and alma.mms_material_type=BK':''}
-async function nliSearch(rows,words){const exact=nliLines(rows);if(exact){const r=await nli(exact,50,7000).catch(()=>[]);if(r.length)return r}const loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);return loose.length?nli(nliPairs(loose),50,8000):[]}
+ return out.length?'('+out.join(' or ')+') and alma.mms_material_type=BK':''}
+/* Translations carry the Hebrew title as a side note, so only records titled in Hebrew are kept. */
+async function nliSearch(rows,words){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),exact=nliLines(rows);if(exact){const r=he(await nli(exact,50,7000).catch(()=>[]));if(r.length)return r}const loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);return loose.length?he(await nli(nliPairs(loose),50,8000)):[]}
 const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,5);
 
 async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw Error('Enter a valid ISBN-10 or ISBN-13.');
