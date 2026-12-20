@@ -11,7 +11,7 @@ const core=window.SerialSync,config=window.SERIALREADER_FIREBASE_CONFIG,ENV=wind
 const ACCOUNT='serialreader-account',TRUST='serialreader-trusted',LEAVE='serialreader-signed-out',note=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},read=k=>{try{return localStorage.getItem(k)}catch{return null}};
 let auth,db,sdk,user=null,uid='',phase='local',epoch=0,unsubs=[],leader=false,releaseLock=null;
 let base={books:[],prefs:{}},conflicts=[],refused={},seen=null,shown=[];
-let online=false,failed=false,connecting=false,pushing=false,waiting=false,fresh=false,stranded=null,tries=0,timer=null,remote={books:null,prefs:null};
+let online=false,failed=false,connecting=false,pushing=false,waiting=false,fresh=false,stranded=null,sent=new Map(),tries=0,timer=null,remote={books:null,prefs:null};
 const trusted=()=>read(TRUST)!=='0',prefsOf=s=>Object.fromEntries(core.prefsKeys.filter(k=>s[k]!==undefined).map(k=>[k,core.clone(s[k])]));
 const mineNow=()=>state.books.filter(b=>core.validId(b.id)).map(b=>({...core.cleanBook(b),id:b.id}));
 const changes=()=>phase==='cloud'?core.diff({books:base.books,...base.prefs},{books:state.books.filter(b=>core.validId(b.id)),...prefsOf(state)}):[];
@@ -44,7 +44,7 @@ if(tabs)tabs.onmessage=e=>{if(!uid||e.data?.uid!==uid||e.data.rev===seen?.rev)re
 /* The screen gets its own copy: edits must never reach the agreed server version. */
 function show(books,prefs){state={...core.defaults(),...core.clone(prefs),books:core.clone(books),dev:state.dev||false,logs:state.logs||[],savedAt:state.savedAt,exportedAt:state.exportedAt||null};shown=core.clone(books);view=state.view;sort=state.sort;rebuildIndex();setTheme();render();repaint();if(dialogMode==='data')dataDialog()}
 function replaceLibrary(next){state=next;state.customThemes??=[];state.favoriteThemes??=[];state.logs??=[];view=state.view;sort=state.sort;query='';filterStatus=filterGenre=filterRating='All';$('#search').value='';rebuildIndex();setTheme();render();repaint();window.Covers?.reload()}
-function detach(){epoch++;clearTimeout(timer);timer=null;for(const u of unsubs)u();unsubs=[];releaseLock?.();releaseLock=null;leader=false;online=failed=pushing=waiting=connecting=false;tries=0;base={books:[],prefs:{}};conflicts=[];refused={};seen=null;shown=[];remote={books:null,prefs:null}}
+function detach(){epoch++;clearTimeout(timer);timer=null;for(const u of unsubs)u();unsubs=[];releaseLock?.();releaseLock=null;leader=false;online=failed=pushing=waiting=connecting=false;tries=0;sent.clear();base={books:[],prefs:{}};conflicts=[];refused={};seen=null;shown=[];remote={books:null,prefs:null}}
 function localMode(){detach();user=null;uid='';phase='local';closeDialog();replaceLibrary(load())}
 function adopt(rec){base=rec.base||base;conflicts=rec.conflicts||[];refused=rec.refused||{};seen={rev:rec.rev,books:core.clone(rec.books),prefs:core.clone(rec.prefs)};phase='cloud';show(rec.books,rec.prefs);window.Covers?.reload()}
 function revoked(text){const n=changes().length;stranded=n?{format:'serialreader-backup',version:2,createdAt:new Date().toISOString(),...prefsOf(state),books:core.clone(state.books)}:null;detach();phase='denied';closeDialog();replaceLibrary(core.defaults());notify(text+(n?' '+n+' unsent '+(n===1?'change stays':'changes stay')+' on this device until you sign out.':''));dataDialog()}
@@ -63,8 +63,11 @@ async function connect(){if(!leader||!user||unsubs.length||connecting)return;con
  unsubs.push(sdk.onSnapshot(sdk.collection(db,'users',uid,'books'),options,s=>{if(token!==epoch)return;if(s.metadata.fromCache){online=false;repaint();return}remote.books=s.docs.map(d=>({...d.data(),id:d.id}));reconcile()},lost));
  unsubs.push(sdk.onSnapshot(prefsRef(),options,s=>{if(token!==epoch)return;if(s.metadata.fromCache)return;remote.prefs=s.exists()?s.data():{};reconcile()},lost))}
 /* The server answered: agree on it as the new base, keep local edits on top, remember real conflicts. */
+/* The server accepted my change before the listener showed it. If what arrives now is newer than that, my accepted version is
+   the fair starting point; otherwise my own edit would look like a conflict with somebody's next step. */
+function accepted(theirs){const now=new Map(theirs.map(b=>[b.id,b]));return base.books.map(b=>{const mine=sent.get(b.id);if(!mine)return b;const t=now.get(b.id);if(t&&Object.keys(mine).every(k=>core.same(t[k],b[k])))return b;sent.delete(b.id);return {...b,...mine}})}
 function reconcile(){if(!remote.books||!remote.prefs)return;const first=phase!=='cloud',theirs=remote.books.map(b=>({...core.cleanBook(b),id:b.id})),had=conflicts.length,mine=first?[]:mineNow(),defaults=prefsOf(core.defaults()),server={...defaults,...prefsOf(remote.prefs)};
- const r=core.merge(base.books,mine,theirs),prefs=first?server:core.mergePrefs({...defaults,...base.prefs},prefsOf(state),server);
+ const r=core.merge(accepted(theirs),mine,theirs),prefs=first?server:core.mergePrefs({...defaults,...base.prefs},prefsOf(state),server);
  base={books:theirs,prefs:server};conflicts=core.addConflicts(conflicts,r.conflicts,r.books);online=true;fresh=true;failed=false;waiting=false;tries=0;phase='cloud';
  show(r.books,prefs);if(first)window.Covers?.reload();if(conflicts.length>had)notify('The same detail was changed on two devices. Choose in Data & sync.');keep();push()}
 async function push(){if(!leader||!online||pushing||waiting||!navigator.onLine||phase!=='cloud')return;const ops=sendable();if(!ops.length){repaint();return}
@@ -80,7 +83,7 @@ async function send(ops,token,agreed){const ref=op=>op.type==='prefs'?prefsRef()
     else if(op.type==='delete'){if(!there)return;const now=core.cleanBook({...there,id:op.id});if(core.bookKeys.some(k=>!core.same(now[k]??'',old[k]??'')))throw STALE;write.push(()=>t.delete(ref(op)))}
     else if(op.type==='prefs'){if(there&&Object.keys(op.data).some(k=>there[k]!==undefined&&moved(k)))throw STALE;write.push(()=>t.set(ref(op),stamp,{merge:true}))}
     else{if(!there||Object.keys(op.data).some(moved))throw STALE;write.push(()=>t.update(ref(op),stamp))}});write.forEach(w=>w())});
-  for(const op of ops)delete refused[op.id||'prefs']}
+  for(const op of ops){delete refused[op.id||'prefs'];if(op.type==='update')sent.set(op.id,{...sent.get(op.id),...op.data})}}
  catch(e){if(token!==epoch||e===STALE)throw STALE;if(!['permission-denied','invalid-argument'].includes(e?.code))throw e;
   if(ops.length>1){for(const op of ops)await send([op],token,agreed);return}
   if(e.code==='permission-denied'&&!await isMember()){if(token===epoch)revoked('Cloud access was removed.');throw STALE}
