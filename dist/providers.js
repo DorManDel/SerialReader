@@ -17,11 +17,14 @@ const clean=b=>({...b,title:String(b.title||'').slice(0,200),author:String(b.aut
 const host=new Map(),GAP={'openlibrary.org':1000};
 async function request(url,timeout){const h=new URL(url).hostname,state=host.get(h)||{next:0,paused:0};host.set(h,state);const now=Date.now();if(now<state.paused)throw Error('Rate limited, trying again later');
  const gap=GAP[h]||0,wait=gap?Math.max(0,state.next-now):0;if(gap)state.next=now+wait+gap;if(wait)await new Promise(r=>setTimeout(r,wait));
- const r=await fetch(url,{signal:AbortSignal.timeout(timeout),credentials:'omit'});if(r.status===429)state.paused=Date.now()+(h==='www.googleapis.com'?3600000:60000);if(!r.ok)throw Error('Metadata service unavailable');return r}
+ const r=await fetch(url,{signal:AbortSignal.timeout(timeout),credentials:'omit'});if(r.status===429&&h==='www.googleapis.com'){state.paused=Date.now()+3600000;throw Error('Daily quota used up (shared, no key)')}if(r.status===429)state.paused=Date.now()+60000;if(!r.ok)throw Error('Metadata service unavailable');return r}
 const getJson=async(url,timeout=12000)=>(await request(url,timeout)).json();
 const getText=async(url,timeout=12000)=>(await request(url,timeout)).text();
+/* Answers are kept for the session. Failures are never kept; "nothing found" is asked again after ten minutes.
+   note collects what a scan asked and what came from the cache, for the Lab report. */
 const cache=new Map();
-function once(key,make){if(!cache.has(key)){if(cache.size>60)cache.clear();cache.set(key,make().catch(e=>{cache.delete(key);throw e}))}return cache.get(key)}
+function once(key,make,note){const old=cache.get(key),fresh=old&&!(old.empty&&Date.now()-old.at>600000);if(note){(note.queries||=[]).push(key);note[fresh?'hits':'misses']=(note[fresh?'hits':'misses']||0)+1}
+ if(fresh)return old.answer;if(cache.size>80)cache.clear();const e={at:Date.now(),empty:false};e.answer=make().then(r=>{e.empty=!r?.length;return r},x=>{cache.delete(key);throw x});cache.set(key,e);return e.answer}
 
 const cut=t=>String(t||'').split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).filter(Boolean),hebrew=s=>/\p{Script=Hebrew}{2}/u.test(s),enc=encodeURIComponent;
 
@@ -33,7 +36,8 @@ const fromOpenLibrary=j=>(j?.docs||[]).map(b=>({title:b.title,author:(b.author_n
 const openLibrary={id:'openlibrary',name:'Open Library',enabled:()=>true,
  byISBN:async isbn=>fromOpenLibrary(await getJson(OL+'isbn='+isbn+'&limit=1&fields=title,author_name,number_of_pages_median,cover_i')),
  /* The second question is asked only when the first did not settle it. */
- async byWords(ev,settled=()=>false){const out=[];for(const q of ScanCore.queries(ev)){out.push(...await once('ol:'+q,()=>getJson(OL+'q='+enc(q)+'&limit=20'+OL_FIELDS,9000).then(fromOpenLibrary)));if(settled(out))break}return out},
+ primary:ev=>!ev.hebrew,
+ async byWords(ev,found=()=>false,note){const out=[];for(const q of ScanCore.queries(ev)){out.push(...await once('ol:'+q,()=>getJson(OL+'q='+enc(q)+'&limit=20'+OL_FIELDS,9000).then(fromOpenLibrary),note));if(found(out))break}return out},
  async byTitle(title,author){const exact=await getJson(OL+'title='+enc(title)+(author?'&author='+enc(author):'')+'&limit=10'+OL_FIELDS).then(fromOpenLibrary);return exact.length?exact:getJson(OL+'q='+enc([title,author].filter(Boolean).join(' '))+'&limit=10'+OL_FIELDS).then(fromOpenLibrary)}};
 
 /* ---- Google Books (editions). Without a key it usually answers 429, so it is a bonus, never a dependency. ---- */
@@ -41,7 +45,7 @@ const GB='https://www.googleapis.com/books/v1/volumes?printType=books&q=';
 const fromGoogle=j=>(j?.items||[]).map(b=>{const v=b.volumeInfo||{};return {title:v.title,author:(v.authors||[]).join(', '),pages:v.pageCount,genres:v.categories,isbn:(v.industryIdentifiers||[]).map(x=>x.identifier).find(isbnValid),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),sourceUrl:'https://books.google.com/books?id='+enc(b.id),level:'edition',source:'Google Books'}}).map(clean);
 const googleBooks={id:'google',name:'Google Books',enabled:()=>true,
  byISBN:async isbn=>fromGoogle({items:((await getJson(GB+'isbn:'+isbn+'&maxResults=5')).items||[]).filter(b=>(b.volumeInfo?.industryIdentifiers||[]).some(x=>isbnClean(x.identifier)===isbn))}),
- byWords:async ev=>fromGoogle(await getJson(GB+enc(ev.main.slice(0,5).map(w=>w.raw).join(' '))+'&maxResults=10',8000)),
+ byWords:(ev,found,note)=>{const q=ev.hebrew?(ScanCore.phrases(ev,2).map(p=>p.join(' ')).join(' ')||''):ev.main.slice(0,5).map(w=>w.raw).join(' ');return q?once('gb:'+q,()=>getJson(GB+enc(q)+'&maxResults=10',8000).then(fromGoogle),note):Promise.resolve([])},
  byTitle:async(title,author)=>fromGoogle(await getJson(GB+enc('intitle:"'+title.replace(/"/g,'')+'"'+(author?' inauthor:"'+author.replace(/"/g,'')+'"':''))+'&maxResults=10'))};
 
 /* ---- Wikidata (works, CC0). Official API. Asked for Hebrew books only: for English, Open Library already answers. ---- */
@@ -50,13 +54,16 @@ const entities=async(ids,props)=>ids.length?Object.values((await getJson(WD+'act
 const claim=(e,p)=>(e.claims?.[p]||[]).map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
 /* film, film series, television series, album */
 const NOT_A_BOOK=new Set(['Q11424','Q24856','Q5398426','Q482994']);
-async function wikidataSearch(texts){return once('wd:'+texts.join('|'),async()=>{
+async function wikidataSearch(texts,note){return once('wd:'+texts.join('|'),async()=>{
  const found=await Promise.allSettled(texts.map(t=>getJson(WD+'action=query&list=search&srnamespace=0&srlimit=8&srsearch='+enc('haswbstatement:P50 '+t),7000)));if(found.every(r=>r.status==='rejected'))throw found[0].reason;
  const ids=[...new Set(found.flatMap(r=>(r.value?.query?.search||[]).map(x=>x.title)))],items=(await entities(ids,'labels%7Cclaims')).filter(e=>claim(e,'P50').length&&!claim(e,'P31').some(v=>NOT_A_BOOK.has(v.id)));
  const people=Object.fromEntries((await entities([...new Set(items.flatMap(e=>claim(e,'P50').map(v=>v.id)))],'labels')).map(e=>[e.id,e.labels?.he?.value||e.labels?.en?.value||'']));
- return items.map(e=>clean({title:e.labels?.he?.value||e.labels?.en?.value,author:claim(e,'P50').map(v=>people[v.id]).filter(Boolean).join(', '),pages:Number(claim(e,'P1104')[0]?.amount)||0,year:String(claim(e,'P577')[0]?.time||'').match(/\d{4}/)?.[0]||'',sourceUrl:'https://www.wikidata.org/wiki/'+e.id,level:'work',source:'Wikidata'})).filter(b=>b.title&&b.author)})}
+ return items.map(e=>clean({title:e.labels?.he?.value||e.labels?.en?.value,author:claim(e,'P50').map(v=>people[v.id]).filter(Boolean).join(', '),pages:Number(claim(e,'P1104')[0]?.amount)||0,year:String(claim(e,'P577')[0]?.time||'').match(/\d{4}/)?.[0]||'',sourceUrl:'https://www.wikidata.org/wiki/'+e.id,level:'work',source:'Wikidata'})).filter(b=>b.title&&b.author)},note)}
+/* One misread letter is allowed in longer words. */
+const loosely=w=>w.length>=5?w+'~1':w;
 const wikidata={id:'wikidata',name:'Wikidata',enabled:()=>true,
- async byWords(ev){const lines=[...ev.rows].sort((a,b)=>b.size-a.size).map(r=>cut(r.text).filter(w=>hebrew(w)||/^\d+$/.test(w)).join(' ')).filter(t=>hebrew(t)&&t.length>2);return lines.length?wikidataSearch([...new Set(lines)].slice(0,3)):[]},
+ primary:ev=>ev.hebrew,
+ async byWords(ev,found,note){const P=ScanCore.phrases(ev,4).filter(p=>p.join('').length>2).slice(0,3);return P.length?wikidataSearch(P.map(p=>p.slice(0,5).map(loosely).join(' ')),note):[]},
  byTitle:async title=>hebrew(title)?wikidataSearch([cut(title).join(' ')]):[]};
 
 /* ---- National Library of Israel (editions). Experimental: off in production until its terms are confirmed (P11). ---- */
@@ -68,7 +75,7 @@ function fromNLI(xml){return [...String(xml||'').matchAll(/<record\b[^>]*>\s*<le
  const name=trim(take('100','a')[0]).split(',').map(s=>s.trim()).filter(Boolean),title=trim(take('245','a')[0]),isbn=take('020','a').map(isbnClean).find(isbnValid),id=m[2].match(/<controlfield tag="001">(\d+)</)?.[1];
  return clean({title,subtitle:trim(take('245','b')[0]),author:name.length>1?name[1]+' '+name[0]:name[0]||'',pages:(take('300','a')[0]||'').match(/\d{2,4}/)?.[0],isbn,year:(take('264','c')[0]||take('260','c')[0]||'').match(/(?:19|20)\d\d/)?.[0]||'',sourceUrl:id?'https://www.nli.org.il/he/books/NNL_ALEPH'+id+'/NLI':'',level:'edition',source:'National Library of Israel'})})}
 const NLI='https://nli.alma.exlibrisgroup.com/view/sru/972NNL_INST?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=';
-const nli=(query,n,timeout)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc(query),timeout).then(fromNLI));
+const nli=(query,n,timeout,note)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc(query),timeout).then(fromNLI),note);
 /* Keep final letters: ScanCore folds them for comparison, the catalog does not. */
 const word=w=>String(w||'').normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
 /* Two matching words, at least one of them in the title. An author's name alone would flood the result. */
@@ -79,21 +86,35 @@ function nliLines(rows){const L=rows.map(r=>r.map(word).filter(w=>/\p{Script=Heb
  L.forEach((a,i)=>{if(a.filter(w=>!ScanCore.isStop(w)).length>1)alone.push('('+all('title',a)+')');L.forEach((b,j)=>{if(i!==j&&b.length<4)pairs.push('('+all('title',a)+' and '+all('creator',b)+')')})});
  return [pairs,alone].filter(x=>x.length).map(x=>'('+x.join(' or ')+')'+BK)}
 /* Translations carry the Hebrew title as a side note, so only records titled in Hebrew are kept. */
-async function nliSearch(rows,words){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
- for(const q of [...nliLines(rows),...(loose.length?[nliPairs(loose)]:[])])try{const r=he(await nli(q,50,7000));if(r.length)return r}catch(e){failed=e}
+async function nliSearch(rows,words,found,note){const he=l=>l.filter(b=>/\p{Script=Hebrew}/u.test(b.title)),loose=words.filter(w=>!/^(רומן|ספר|סיפורים|מאת|כרך)$/.test(word(w))).slice(0,4);let failed=null;
+ const steps=[...nliLines(rows),...(loose.length?[nliPairs(loose)]:[])];
+ /* For a scan the steps run side by side and the first convincing answer wins. A typed search keeps the order. */
+ if(found){const out=[];let good=0;await new Promise(ok=>{let left=steps.length;if(!left)ok();for(const q of steps)nli(q,20,7000,note).then(r=>{good++;out.push(...he(r));if(found(out))ok()},e=>{failed=e}).finally(()=>{if(!--left)ok()})});if(!good&&failed)throw failed;return out}
+ for(const q of steps)try{const r=he(await nli(q,50,7000));if(r.length)return r}catch(e){failed=e}
  if(failed)throw failed;return []}
 const hebrewWords=list=>list.filter(w=>/\p{Script=Hebrew}{2}/u.test(w)&&!ScanCore.isStop(w)).slice(0,5);
 
 const nationalLibrary={id:'nli',name:'National Library of Israel',enabled:()=>root.SERIALREADER_ENV?root.SERIALREADER_ENV.nli:true,
  byISBN:isbn=>nli('alma.isbn='+isbn,3,8000),
- async byWords(ev){const words=hebrewWords(ev.main.map(w=>w.raw));return words.length?nliSearch([...ev.rows].sort((a,b)=>b.size-a.size).map(r=>cut(r.text)),words):[]},
+ primary:ev=>ev.hebrew,
+ /* Longer words are rarer, so they find the book with fewer unrelated records. */
+ async byWords(ev,found,note){const words=hebrewWords([...ev.main].sort((a,b)=>b.weight*Math.min(b.text.length,7)-a.weight*Math.min(a.text.length,7)).map(w=>w.raw));return words.length?nliSearch(ScanCore.phrases(ev,4),words,found||(()=>false),note):[]},
  async byTitle(title,author){const words=hebrewWords(cut(title+' '+author));return words.length?nliSearch([cut(title),cut(author)],words):[]}};
 
 const registry=[openLibrary,nationalLibrary,wikidata,googleBooks],active=method=>registry.filter(p=>p[method]&&p.enabled());
 /* Ask every enabled provider. Each answer is reported as it arrives; one failure never hides the others. */
-async function ask(method,args,{trace,onRecords=()=>{},enough=()=>false}={}){const jobs=active(method).map(p=>{const t=performance.now(),row={id:p.id,name:p.name};trace?.push(row);const end=x=>Object.assign(row,x,{ms:Math.round(performance.now()-t)});
-  return Promise.resolve().then(()=>p[method](...args)).then(r=>{end({records:r.length});onRecords(r,p);return true},e=>{end({error:String(e?.message||e).slice(0,80)});return false})});
- let online=false;await new Promise(ok=>{let left=jobs.length;if(!left)ok();for(const j of jobs)j.then(good=>{online||=good;if(!--left||enough())ok()})});return online}
+/* state() is asked after every answer: 'settled' ends the wait at once. Otherwise it ends when the sources that matter for this
+   script have answered, or after the soft limit if there is something to show. Late answers stay in the cache. */
+const SOFT=2000;
+async function ask(method,args,{trace,onRecords=()=>{},state=()=>'open',enough}={}){
+ const t0=performance.now(),jobs=active(method).map(p=>{const note={},row={id:p.id,name:p.name};trace?.push(row);const end=x=>Object.assign(row,x,{ms:Math.round(performance.now()-t0),cache:note.hits&&!note.misses?'hit':note.hits?'partial':'miss',queries:note.queries});
+  return {main:p.primary?p.primary(args[0]):false,run:Promise.resolve().then(()=>p[method](...args,note)).then(r=>{if(row.late)return true;end({records:r.length});onRecords(r,p);return true},e=>{if(!row.late)end({error:String(e?.message||e).slice(0,80)});return false}),row}});
+ let online=false;await new Promise(ok=>{let left=jobs.length;const mains=new Set(jobs.filter(j=>j.main)),over=()=>{const s=state(),t=performance.now()-t0;return !left||enough?.()||s==='settled'||(trace&&online&&mains.size===0&&jobs.some(j=>j.main)&&(s!=='none'||t>SOFT))||(trace&&online&&t>=SOFT&&s!=='none')};
+  if(!left)ok();const timer=setInterval(()=>{if(over()){clearInterval(timer);ok()}},100);for(const j of jobs)j.run.then(good=>{online||=good;left--;mains.delete(j);if(over()){clearInterval(timer);ok()}})});
+ for(const j of jobs)if(j.row.ms===undefined)Object.assign(j.row,{late:true,ms:Math.round(performance.now()-t0)});return online}
+
+/* Open the connections while the reader is still aiming. Sends no search. */
+function preconnect(){for(const o of ['https://openlibrary.org','https://www.wikidata.org',...(nationalLibrary.enabled()?['https://nli.alma.exlibrisgroup.com']:[])]){if([...document.querySelectorAll('link[rel=preconnect]')].some(l=>l.href.startsWith(o)))continue;const l=document.createElement('link');l.rel='preconnect';l.href=o;l.crossOrigin='anonymous';document.head.append(l)}}
 
 async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw Error('Enter a valid ISBN-10 or ISBN-13.');
  const got={},online=await ask('byISBN',[isbn],{onRecords:(r,p)=>{if(r[0]?.title)got[p.id]=r[0]},enough:()=>false}),order=/^(978)?965/.test(isbn)?['nli','google','openlibrary']:['openlibrary','google','nli'],best=order.map(k=>got[k]).find(Boolean);
@@ -101,5 +122,5 @@ async function byISBN(raw){const isbn=isbnClean(raw);if(!isbnValid(isbn))throw E
  const rest=Object.values(got);return clean({...best,isbn,author:best.author||rest.find(b=>b.author)?.author,pages:best.pages||rest.find(b=>b.pages)?.pages,cover:best.cover||rest.find(b=>b.cover)?.cover})}
 async function byTitle(title,author=''){const books=[],online=await ask('byTitle',[title,author],{onRecords:r=>books.push(...r)});if(!online)throw Error('Catalogs are unavailable. Try again online or enter details manually.');return books.filter(b=>b.title&&b.author)}
 
-root.Catalogs={registry,ask,byISBN,byTitle,isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson,hebrewWords,nliPairs,nliLines,fromOpenLibrary,fromGoogle,fromNLI};
+root.Catalogs={registry,ask,preconnect,byISBN,byTitle,isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson,hebrewWords,nliPairs,nliLines,fromOpenLibrary,fromGoogle,fromNLI};
 })(typeof window!=='undefined'?window:globalThis);

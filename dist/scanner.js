@@ -4,13 +4,13 @@
    Catalogs live in providers.js, decisions in scan-core.js.
    barcode -> catalog by ISBN; otherwise OCR -> ScanCore evidence -> catalogs by words -> ScanCore decision. */
 (root=>{
-const VERSION='0.8.1',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
+const VERSION='0.9.0',{isbnClean,isbnValid,isbnBarcode,isbnFromText,clean,getJson}=Catalogs;
 
 /* ---- match cover text with the catalogs, stopping early once a near-perfect match is in ---- */
-async function byWords(lines,trace={}){const ev=ScanCore.evidence(lines);if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
- const books=[],near=list=>{const d=ScanCore.decide(ScanCore.rank(list,ev));return d.status==='match'&&d.best.score.total>=.9};trace.providers=[];
- const online=await Catalogs.ask('byWords',[ev,near],{trace:trace.providers,onRecords:r=>books.push(...r.filter(b=>b.title&&b.author)),enough:()=>near(books)}),ranked=ScanCore.rank(books,ev);
- trace.evidence=ev.words.slice(0,20);trace.candidates=ranked.slice(0,8).map(r=>({title:r.book.title,author:r.book.author,source:r.book.source,score:Object.fromEntries(Object.entries(r.score).map(([k,v])=>[k,Math.round(v*100)/100]))}));
+async function byWords(lines,trace={},size){const ev=ScanCore.evidence(lines,size);trace.input=ev.kind;if(!ScanCore.queries(ev).length)return {status:'none',best:null,alternatives:[],online:true};
+ const books=[],t0=performance.now(),found=list=>ScanCore.settled(ScanCore.rank(list,ev)),state=()=>{const r=ScanCore.rank(books,ev);if(ScanCore.settled(r))return 'settled';const s=ScanCore.decide(r).status;if(s==='match')trace.firstMatchMs??=Math.round(performance.now()-t0);return s};trace.providers=[];
+ const online=await Catalogs.ask('byWords',[ev,found],{trace:trace.providers,onRecords:r=>books.push(...r.filter(b=>b.title&&b.author)),state}),ranked=ScanCore.rank(books,ev);
+ trace.evidence=ev.words.slice(0,20);trace.blocks=ev.blocks.slice(0,6).map(b=>b.text);trace.candidates=ranked.slice(0,8).map(r=>({title:r.book.title,author:r.book.author,source:r.book.source,level:r.book.level,isbn:r.book.isbn||undefined,year:r.book.year||undefined,score:Object.fromEntries(Object.entries(r.score).map(([k,v])=>[k,Math.round(v*100)/100]))}));
  return {...ScanCore.decide(ranked),online}}
 
 /* ---- images ---- */
@@ -33,18 +33,30 @@ async function liveDetector(){if(native===undefined){native=null;try{if('Barcode
 let tess;
 const tesseract=langs=>(tess?.key===langs.join()?tess:(tess?.worker.then(w=>w.terminate()).catch(()=>{}),tess={key:langs.join(),worker:script('Tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F').then(T=>T.createWorker(langs,1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'})).catch(e=>{tess=null;throw e})})).worker;
 const letters=s=>(String(s).match(/\p{L}/gu)||[]).length;
-/* PP-OCR finds every line but cannot read Hebrew. Lines it is unsure about are cropped and read again in Hebrew. */
-async function hebrew(src,lines){const w=await tesseract(['heb']);await w.setParameters({tessedit_pageseg_mode:'7'});const out=[];
- for(const l of lines){const b=l.bbox,bw=b.x1-b.x0,bh=b.y1-b.y0,s=Math.min(3,64/bh),pad=14,c=document.createElement('canvas');c.width=Math.round(bw*s)+2*pad;c.height=Math.round(bh*s)+2*pad;const x=c.getContext('2d');x.fillStyle=edgeColor(src,b);x.fillRect(0,0,c.width,c.height);x.drawImage(src,b.x0,b.y0,bw,bh,pad,pad,bw*s,bh*s);
-  const d=(await w.recognize(c)).data,text=String(d.text||'').trim();out.push(/\p{Script=Hebrew}{2}/u.test(text)&&d.confidence>=35?{text,confidence:d.confidence,bbox:b,engine:'heb'}:l)}return out}
-function edgeColor(src,b){const d=src.getContext('2d').getImageData(Math.max(0,Math.round(b.x0)),Math.max(0,Math.round(b.y0)),1,1).data;return 'rgb('+d[0]+','+d[1]+','+d[2]+')'}
+/* One line of text, ready for the Hebrew reader: dark letters on white. Colored print is turned to gray along the direction in which
+   its colors differ most, so yellow on green is as clear as black on white. "majority" decides by area instead of by the border. */
+function ink(src,b,majority,height=48){
+ const bw=b.x1-b.x0,bh=b.y1-b.y0,s=Math.min(3,height/bh),W=Math.max(8,Math.round(bw*s)),H=Math.max(8,Math.round(bh*s)),pad=14,c=document.createElement('canvas');c.width=W+2*pad;c.height=H+2*pad;
+ const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,b.x0,b.y0,bw,bh,pad,pad,W,H);const im=x.getImageData(pad,pad,W,H),p=im.data,n=W*H,m=[0,0,0],C=[0,0,0,0,0,0];
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++)m[k]+=p[i*4+k]/n;for(let i=0;i<n;i+=2){const r=p[i*4]-m[0],g=p[i*4+1]-m[1],u=p[i*4+2]-m[2];C[0]+=r*r;C[1]+=r*g;C[2]+=r*u;C[3]+=g*g;C[4]+=g*u;C[5]+=u*u}
+ let a=[1,1,1];for(let k=0;k<12;k++){const z=[C[0]*a[0]+C[1]*a[1]+C[2]*a[2],C[1]*a[0]+C[3]*a[1]+C[4]*a[2],C[2]*a[0]+C[4]*a[1]+C[5]*a[2]],l=Math.hypot(...z);if(l<1e-6)break;a=z.map(v=>v/l)}
+ const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=p[i*4]*a[0]+p[i*4+1]*a[1]+p[i*4+2]*a[2];const sorted=Float32Array.from(g).sort(),lo=sorted[Math.floor(n*.02)],hi=sorted[Math.floor(n*.98)],edge=[];
+ for(let i=0;i<W;i++)edge.push(g[i],g[(H-1)*W+i]);for(let i=0;i<H;i++)edge.push(g[i*W],g[i*W+W-1]);edge.sort((u,v)=>u-v);const dark=(majority?sorted[n>>1]:edge[edge.length>>1])<(lo+hi)/2;
+ for(let i=0;i<n;i++){const t=Math.min(1,Math.max(0,(g[i]-lo)/Math.max(1,hi-lo)));p[i*4]=p[i*4+1]=p[i*4+2]=255*(dark?1-t:t)}x.putImageData(im,pad,pad);return c}
+/* PP-OCR finds every line but cannot read Hebrew. Lines it is unsure about are read again in Hebrew; clear Latin lines are left alone.
+   Large lines that stay unclear get a second look. */
+async function hebrew(src,lines){const w=await tesseract(['heb']);await w.setParameters({tessedit_pageseg_mode:'7'});const out=[],tall=l=>l.bbox.y1-l.bbox.y0,max=Math.max(1,...lines.map(tall)),screen=ScanCore.layout(lines,src).kind==='screen',read=async(l,m,h)=>{const d=(await w.recognize(ink(src,l.bbox,m,h))).data;return {text:String(d.text||'').trim(),confidence:d.confidence}};
+ for(const l of lines){/* Hebrew read as Latin looks like capitals and digits; real Latin print has vowels in lower case or long plain words. */
+  if((l.confidence>=90&&(/[a-z]{3}/.test(l.text)||(/^[A-Z][A-Z .,&'’-]{5,}$/.test(l.text)&&/[AEIOU].*[AEIOU]/.test(l.text))))||(l.confidence>=90&&/^[\d\s:.%-]+$/.test(l.text))||(screen&&(l.bbox.x1-l.bbox.x0)/tall(l)>14)){out.push(l);continue}
+  let d=await read(l,false);if(tall(l)>=max*.3)for(const again of [[true,48],[false,72],[true,32]]){if(d.confidence>=72)break;const e=await read(l,...again);if(e.confidence>d.confidence)d=e}
+  out.push(/\p{Script=Hebrew}{2}/u.test(d.text)&&d.confidence>=35?{...d,bbox:l.bbox,engine:'heb'}:l)}return out}
 const unsure=l=>l.confidence<82||letters(l.text)<2;
 function looksHebrew(lines){const area=l=>(l.bbox.x1-l.bbox.x0)*(l.bbox.y1-l.bbox.y0),all=lines.reduce((n,l)=>n+area(l),0);return all>0&&lines.filter(unsure).reduce((n,l)=>n+area(l),0)/all>.4}
 const tidy=lines=>lines.filter(l=>l.confidence>=45&&l.text.trim());
 async function oldOCR(canvas,full){const w=await tesseract(['heb','eng']),read=async(mode,src)=>{await w.setParameters({tessedit_pageseg_mode:mode});return (await w.recognize(src)).data.lines||[]};return full?read('6',draw(canvas,1800,{filter:'grayscale(1) contrast(1.5)'})):read('11',canvas)}
 
 /* Start downloads while the user is still aiming. */
-function prewarm(){if(navigator.connection?.saveData)return;zxing().catch(()=>{});PaddleOCR.prewarm().catch(()=>{})}
+function prewarm(){if(navigator.connection?.saveData)return;zxing().catch(()=>{});PaddleOCR.prewarm().catch(()=>{});Catalogs.preconnect();if((navigator.languages||[]).some(l=>/^(he|iw)/.test(l)))tesseract(['heb']).catch(()=>{})}
 
 /* onStatus(text) reports progress; alive() returning false stops the scan. cover:false reads only the barcode.
    known: books the reader confirmed before, as [{code, words, book}]. They are offered again, never chosen silently. */
@@ -63,7 +75,7 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true,known=[]}={}
  const reread=async()=>{checked=true;onStatus('Reading Hebrew text…');const s=performance.now();try{lines=await hebrew(canvas,lines.map(l=>l)).catch(()=>lines)}finally{lap('hebrew',s)}};
  const raw=lines;if(engine==='paddle'&&looksHebrew(lines))await reread();if(!alive())return done({kind:'cancelled'});
  const textOf=()=>tidy(lines).map(l=>l.text.trim()).join('\n'),rawText=raw.map(l=>l.text).join('\n'),printed=isbnFromText(rawText),isbn=printed.length===13||/isbn/i.test(rawText)?printed:'';if(isbn)return done({kind:'isbn',isbn,fromText:true});
- const identify=async()=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace);lap('catalogs',s);report.match=trace;return r};
+ const identify=async()=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace,{width:canvas.width,height:canvas.height});lap('catalogs',s);report.match=trace;return r};
  let result=await identify();if(!alive())return done({kind:'cancelled'});
  /* A second reading only when the first did not settle it. */
  if(result.status==='none'){if(engine==='paddle'&&!checked&&lines.some(unsure)){await reread();if(alive())result=await identify()}else if(engine==='tesseract'){lines=[...lines,...await oldOCR(canvas,true).catch(()=>[])];if(alive())result=await identify()}}

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.join(__dirname,'..','dist');
 const read=n=>fs.readFileSync(path.join(root,n),'utf8');
-const ctx=vm.createContext({document:{addEventListener(){}},window:{},validUrl:s=>{try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}},URL,console,AbortSignal,performance,setTimeout,fetch:async()=>({ok:true,status:200,text:async()=>'',json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
+const ctx=vm.createContext({document:{addEventListener(){}},window:{},validUrl:s=>{try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}},URL,console,AbortSignal,performance,setTimeout,setInterval,clearInterval,fetch:async()=>({ok:true,status:200,text:async()=>'',json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
 vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.runInContext(read('providers.js'),ctx);ctx.Catalogs=ctx.window.Catalogs;vm.runInContext(read('scanner.js'),ctx);ctx.Scanner=ctx.window.Scanner;vm.runInContext(read('intake.js'),ctx);
 (async()=>{
  assert.equal(vm.runInContext("isbnValid('9780141439518')",ctx),true);
@@ -42,7 +42,7 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  {const q=ctx.window.Catalogs.nliLines([['רומן','רוסי'],['מאיר','שלו']]);assert.equal(q.length,2);assert.ok(q[0].includes('alma.title=רומן and alma.title=רוסי and alma.creator=מאיר and alma.creator=שלו'))}
  assert.ok(ctx.window.Catalogs.nliPairs(['גרוסמן','מבשורה']).includes('גרוסמן'));
  {const C=ctx.window.Catalogs;assert.ok(C.isbnBarcode('9780141439518'));for(const n of ['7290012345678','9790001234567','0141439513','083500000022','1234567890128'])assert.equal(C.isbnBarcode(n),false,n);
-  const c=vm.createContext({window:{SERIALREADER_ENV:{nli:false}},ScanCore:ctx.ScanCore,URL,AbortSignal,performance,setTimeout,fetch:async u=>{if(u.includes('wikidata'))throw Error('down');return {ok:true,status:200,json:async()=>({docs:[{title:'T',author_name:['A']}]}),text:async()=>''}}});vm.runInContext(read('providers.js'),c);const trace=[];
+  const c=vm.createContext({window:{SERIALREADER_ENV:{nli:false}},ScanCore:ctx.ScanCore,URL,AbortSignal,performance,setTimeout,setInterval,clearInterval,fetch:async u=>{if(u.includes('wikidata'))throw Error('down');return {ok:true,status:200,json:async()=>({docs:[{title:'T',author_name:['A']}]}),text:async()=>''}}});vm.runInContext(read('providers.js'),c);const trace=[];
   const online=await c.window.Catalogs.ask('byTitle',['ספר טוב',''],{trace});assert.equal(online,true);assert.ok(!trace.some(t=>t.id==='nli'),'National Library must not be called when off');assert.ok(trace.find(t=>t.id==='wikidata').error,'one provider may fail alone');}
  const m=JSON.parse(read('manifest.webmanifest'));
  assert.equal(m.display,'standalone');assert.equal(m.name,'SerialReader');
