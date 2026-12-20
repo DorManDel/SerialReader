@@ -18,7 +18,7 @@ with sync_playwright() as pw:
         pg.evaluate('scrollTo(0,300)');left=pg.evaluate("document.querySelector('main').getBoundingClientRect().left+document.querySelector('main').getBoundingClientRect().width");pg.evaluate('settings()');pg.set_viewport_size({'width':w,'height':500})
         bars=pg.evaluate("[document.querySelector('#dialog'),...document.querySelectorAll('#dialog *')].filter(e=>e.scrollHeight>e.clientHeight&&/auto|scroll/.test(getComputedStyle(e).overflowY)).map(e=>e.id)");assert bars==['dialog-content'],(w,bars)
         box=pg.evaluate("(()=>{const a=document.querySelector('#dialog').getBoundingClientRect(),b=document.querySelector('#dialog-content').getBoundingClientRect();return b.right<=a.right&&b.bottom<=a.bottom&&a.bottom<=innerHeight})()");assert box
-        y=pg.evaluate('scrollY');pg.mouse.move(w/2,250);pg.mouse.wheel(0,3000);pg.wait_for_timeout(120);pg.mouse.wheel(0,3000);pg.wait_for_timeout(120);assert pg.evaluate('scrollY')==y,'the page behind stays still'
+        y=pg.evaluate('scrollY');assert y>0 and pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().top")==0,'the top bar keeps its place behind a dialog';pg.mouse.move(w/2,250);pg.mouse.wheel(0,3000);pg.wait_for_timeout(120);pg.mouse.wheel(0,3000);pg.wait_for_timeout(120);assert pg.evaluate('scrollY')==y,'the page behind stays still'
         pg.keyboard.press('Escape');assert not pg.evaluate("document.documentElement.classList.contains('page-locked')");pg.set_viewport_size({'width':w,'height':800});assert abs(pg.evaluate("document.querySelector('main').getBoundingClientRect().right")-left)<1
         cx.close()
     br.close()

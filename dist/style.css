@@ -30,7 +30,7 @@ main{max-width:1600px;margin:auto;padding:35px 34px 80px}.page-head{display:flex
 .show-goal .mini-goal{display:block}
 /* One scroll area per dialog: the frame never scrolls, its content does, and the page behind stays still */
 dialog{overflow:hidden}.dialog-inner{max-height:calc(100dvh - 34px);overscroll-behavior:contain}
-.page-locked,.page-locked body{overflow:hidden}.page-bar{scrollbar-gutter:stable}
+.page-locked{overflow:hidden}.page-bar{scrollbar-gutter:stable}
 /* Scrollbars in the colors of the theme, inside the rounded corners */
 @supports not selector(::-webkit-scrollbar){html,.dialog-inner,.table-wrap,textarea{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}}
 ::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 42%,transparent);border:3px solid transparent;border-radius:100px;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}::-webkit-scrollbar-corner{background:transparent}.dialog-inner::-webkit-scrollbar-track{margin:18px 0}

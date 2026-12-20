@@ -44,11 +44,11 @@ function ink(src,b,majority,height=48){
  for(let i=0;i<W;i++)edge.push(g[i],g[(H-1)*W+i]);for(let i=0;i<H;i++)edge.push(g[i*W],g[i*W+W-1]);edge.sort((u,v)=>u-v);const dark=(majority?sorted[n>>1]:edge[edge.length>>1])<(lo+hi)/2;
  for(let i=0;i<n;i++){const t=Math.min(1,Math.max(0,(g[i]-lo)/Math.max(1,hi-lo)));p[i*4]=p[i*4+1]=p[i*4+2]=255*(dark?1-t:t)}x.putImageData(im,pad,pad);return c}
 /* PP-OCR finds every line but cannot read Hebrew. Lines it is unsure about are read again in Hebrew; clear Latin lines are left alone.
-   Large lines that stay unclear get a second look. */
-async function hebrew(src,lines){const w=await tesseract(['heb']);await w.setParameters({tessedit_pageseg_mode:'7'});const out=[],tall=l=>l.bbox.y1-l.bbox.y0,max=Math.max(1,...lines.map(tall)),screen=ScanCore.layout(lines,src).kind==='screen',read=async(l,m,h)=>{const d=(await w.recognize(ink(src,l.bbox,m,h))).data;return {text:String(d.text||'').trim(),confidence:d.confidence}};
+   Large lines that stay unclear get further looks, one of them at the untouched picture: some display letters read better that way. */
+async function hebrew(src,lines){const w=await tesseract(['heb']);await w.setParameters({tessedit_pageseg_mode:'7'});const out=[],tall=l=>l.bbox.y1-l.bbox.y0,max=Math.max(1,...lines.map(tall)),screen=ScanCore.layout(lines,src).kind==='screen',plain=b=>{const s=Math.min(3,48/(b.y1-b.y0)),c=document.createElement('canvas');c.width=Math.round((b.x1-b.x0)*s)+28;c.height=Math.round((b.y1-b.y0)*s)+28;c.getContext('2d').drawImage(src,b.x0-14/s,b.y0-14/s,c.width/s,c.height/s,0,0,c.width,c.height);return c},read=async(l,m,h)=>{const d=(await w.recognize(h?ink(src,l.bbox,m,h):plain(l.bbox))).data;return {text:String(d.text||'').trim(),confidence:d.confidence}};
  for(const l of lines){/* Hebrew read as Latin looks like capitals and digits; real Latin print has vowels in lower case or long plain words. */
   if((l.confidence>=90&&(/[a-z]{3}/.test(l.text)||(/^[A-Z][A-Z .,&'’-]{5,}$/.test(l.text)&&/[AEIOU].*[AEIOU]/.test(l.text))))||(l.confidence>=90&&/^[\d\s:.%-]+$/.test(l.text))||(screen&&(l.bbox.x1-l.bbox.x0)/tall(l)>14)){out.push(l);continue}
-  let d=await read(l,false);if(tall(l)>=max*.3)for(const again of [[true,48],[false,72],[true,32]]){if(d.confidence>=72)break;const e=await read(l,...again);if(e.confidence>d.confidence)d=e}
+  const heb=d=>/\p{Script=Hebrew}{2}/u.test(d.text)?d.confidence:0;let d=await read(l,false,48);if(tall(l)>=max*.3)for(const again of [[true,48],[false,0],[false,72],[true,32]]){if(heb(d)>=72)break;const e=await read(l,...again);if(heb(e)>heb(d))d=e}
   out.push(/\p{Script=Hebrew}{2}/u.test(d.text)&&d.confidence>=35?{...d,bbox:l.bbox,engine:'heb'}:l)}return out}
 const unsure=l=>l.confidence<82||letters(l.text)<2;
 function looksHebrew(lines){const area=l=>(l.bbox.x1-l.bbox.x0)*(l.bbox.y1-l.bbox.y0),all=lines.reduce((n,l)=>n+area(l),0);return all>0&&lines.filter(unsure).reduce((n,l)=>n+area(l),0)/all>.4}
