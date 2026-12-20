@@ -25,6 +25,7 @@ Signing out deletes this account's copy from the device. If changes have not bee
 The copy on the device is not encrypted. Anyone who can unlock the phone or computer and use that browser can read it.
 
 ## Limits
+- If one device deletes a book in the moment before another has heard that its own edit was saved, that other device asks whether to keep the book. Nothing is lost, but the question is not needed. Seen in CI on a slow machine.
 - The app must be open to send. Browsers do not reliably run sync for a closed page.
 - One tab per account needs the Web Locks API. Older browsers let every tab connect, which is safe but wasteful.
 - Emulators and Chromium only so far. Live gates are in RELEASE_PLAN.md.

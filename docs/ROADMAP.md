@@ -55,3 +55,6 @@ In review, not merged: shared scan engine and Scanner Lab, cover management (D10
 
 ## Status after the third sprint (2026-12-20)
 In review on PR #7: P9, P10, P12, source registry, scanner 0.8.1, backup version 2, reading progress controls. Next release, by Dor's decision: series management (order, missing volumes) and quotes (SR-39). Later: QA Firebase project for live preview sync, smaller text model, scanner as a separate package.
+
+## Status after the QA round (2026-12-20)
+In review on PR #7: scanner 0.9.4, Lab labels, dialog and list fixes. Open: median and p95 targets, edition-level test, live sync test with Dor's sign-in, terms for the National Library, Google Books key.

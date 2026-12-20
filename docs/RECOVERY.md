@@ -8,6 +8,7 @@
 | Scanner Lab R0.6.6 | `labs/scanner/archive/` | SHA-256 0be6af3f... unchanged |
 | R0.7 before the sync rewrite | branch `checkpoint/2026-12-20-r07-before-sync` = `2523583` | Commit recorded |
 | R0.7 before the QA project | branch `checkpoint/2026-12-20-r07-before-qa` = `f6fad4f` | Commit recorded |
+| R0.7 before scanner 0.9 and the dialog fixes | branch `checkpoint/2026-12-20-r07-before-scanner-09` = `1382cab` | Commit recorded |
 | Private library (Firestore) | **No backup made by Claude** | Needs Dor: see "Your library" below |
 
 Checkpoints are branches because Claude's environment cannot push tags. Do not commit to them.

@@ -51,3 +51,19 @@ Results are not yet verified; planned entries require implementation.
 | SR-45 | P0 | Durability | Damaged saved data and full restore | No data lost. | Pass in Chromium |
 | SR-46 | P0 | Reading | Update progress by number, slider, wheel, keys and +/- | All agree; going back is kept; missing total works. | Pass in Chromium, not tested on a phone |
 | SR-47 | P0 | Sync | Edit in airplane mode, close the app, reopen, reconnect | The edit is still there and syncs by itself. | Pass on emulators, live open |
+
+## QA round of 2026-12-20
+Findings by Dor and ChatGPT on 0.8.1. Photos and reports are in the private Drive folder, not here.
+
+| ID | Area | Accept when | State |
+|---|---|---|---|
+| QA-01 | Scanner | The reported Hebrew books are first | 10 of 10 on replayed text, Dor to confirm with a new scan |
+| QA-02 | Scanner | Shop-page screenshots ignore the page around the book | Automated |
+| QA-03 | Scanner | Median 2 s, 95% within 5 s | Open, see SCANNER.md |
+| QA-04 | Scanner | No confident wrong match on unseen books | 0 in 52 |
+| QA-05 | Scanner Lab | Report has the real title, author, edition, scan ID, cache state and label | Built, Dor to use it |
+| QA-06 | Dialogs | One scrollbar, inside the dialog, in the theme's colors; page behind stays still | Automated at seven widths |
+| QA-07 | All books | Nothing cut off at the right edge | Automated at seven widths |
+| QA-08 | Icons | Same line weight; Settings is a gear; sharp logo | Checked by eye |
+| QA-09 | Keyboard | Escape closes a dialog and the page scrolls again | Automated |
+| QA-10 | Edition | Exact edition is right, tested apart from the work | Not tested |

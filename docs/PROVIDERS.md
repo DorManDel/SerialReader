@@ -10,7 +10,12 @@ Adapters live in `dist/providers.js`. Each has its own timeout, works alone, and
 | National Library of Israel, catalog server (SRU) | Answers browsers without a key, about 0.2 s | **No terms found for this server** | About 18 | Hebrew editions, ISBN, pages | No | **Off** (P11). On only in previews and localhost |
 
 The library's developer page invites apps to use its Search API with a personal key, and offers a guest account for trials. That is the route to ask about. It does not state limits or a license for the records.
-With the National Library off, the Hebrew test set still reached 13 of 22 first results, the same level as before with it on (12 of 22). Wikidata filled the gap.
+**What each source adds, ten Hebrew QA photos:** the National Library's catalog has all ten titles. Open Library and Wikidata have two of them. So with the National Library off, at most two of these ten can be found, however good the matching is. Recent Hebrew books depend on it.
+**Why Google Books failed every time:** calls without a key share one public quota for all such apps, and it is used up ("Queries per day", HTTP 429). A free key in an own project, without billing, would give SerialReader its own quota. Not created: it needs Dor's approval.
+**Open Library:** a search for title and author fields answers in 0.25 to 0.5 s. A broad OR of words took 2.6 to 9 s, and two of five failed. It does not tolerate misread letters in field searches.
+Each source can be switched off in the Scanner Lab to measure what it adds.
+
+With the National Library off, an older Hebrew test set still reached 13 of 22 first results, the same level as before with it on (12 of 22). Wikidata filled the gap.
 
 ## Not used
 | Source | Finding | What the app does |
