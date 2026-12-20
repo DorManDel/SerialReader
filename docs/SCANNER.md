@@ -17,7 +17,7 @@ One engine for the app and the Scanner Lab (`/scanner-lab.html`). The app adds d
 2. Otherwise the cover text is read and every catalog record is scored against all of it.
 3. `match` needs title and author evidence and a lead over the next book. Then one tap on "Add" saves. `ambiguous` offers up to four books. `none` opens the fields filled with the best reading.
 
-First use downloads about 20 MB (13 MB more than before), then the browser cache serves it. It is skipped ahead of time when the phone is in data-saver mode.
+First use downloads about 19 MB compressed, plus Tesseract's Hebrew files when Hebrew is found. Then the browser cache serves it. It is skipped ahead of time when the phone is in data-saver mode.
 
 ## Results, 2026-12-20
 Real cover art, live catalogs (`labs/scanner/benchmark/live2.js`, English `d3557e8`, Hebrew `546cde6`):
