@@ -28,10 +28,41 @@ Source of truth for *new feedback and triage*. Existing decisions, release gates
 | SR-09 | P1 | Reading | Keep current-page input, slider, +/- and wheel consistent; avoid progress beyond total pages. | PR #7 claims synchronized controls. | Changing current page updates all controls; backward change works; 0 ≤ current ≤ total when known. | preview QA |
 | SR-10 | P1 | QA lab | Make scanner lab comfortably usable on phones with per-step method comparison and feedback capture. | Mobile lab exists in PR #5/#7; real device UX unverified. | 360px portrait, no horizontal clipping, see stage metrics, attach sanitized feedback, export diagnostic report. | inbox |
 
+## Detailed UX plan: first implementation slice (2026-12-21)
+
+**Single coherent intake:** start with cover photo, barcode, title text, or manual mode. A failed scan retains any recognized title/author and opens the SAME editable title lookup, not an empty fresh form. As the user types, query the existing per-account Book Knowledge Base first and the permitted catalog adapters second. Show title, author, cover previews and edition/source clues; allow correction or skipping suggestions. After selecting a candidate, prefill author, subtitle, publisher, language, year, cover and **total page count** where the source has reliable edition-level facts. Never guess pages or treat work-level pages as edition-specific fact. Confirm a summary before save, keep all fields editable, and allow immediate save of a book with only a title when lookups fail. Never upload the cover image to a third party without explicit consent.
+
+**SR-01 acceptance detail:** tapping the actual cover placeholder or existing cover in both Add and Edit opens a compact cover picker (gallery, camera if permitted, catalog suggestions, HTTPS URL, remove/revert). Support keyboard and screen reader activation. Maintain draft on cancel; custom cover priority over catalog suggestions; verify reload and export/restore. Clearly label covers stored only on one device.
+
+**SR-02 acceptance detail:** user can start from a photo, fail to recognize it, type a title, pick an edition, adjust pages, preview cover, and save without re-entering data. Test English and Hebrew, missing network, no candidate, ambiguous title, wrong edition, and back/navigation without draft loss. No automatic save.
+
+**SR-03 acceptance detail:** totalPages is optional, positive integer (0 only for unknown if existing schema requires it, otherwise null); currentPage is an independent nonnegative integer. Never silently overwrite a manually entered page count with a different edition's figure. Enforce currentPage <= totalPages when known, with a non-destructive correction message. Verify persistence after edit, refresh, backup/restore and sync.
+
+**Scope boundary:** only after the intake path is verified on a real phone, proceed to broader visual redesign/recommendation work. Reuse PR #7 knowledge base and providers, do not duplicate lookup engines.
+
+## New experience queue (2026-12-21)
+
+| ID | Priority | Area | Proposal | Acceptance / investigation | Status |
+|---|---|---|---|---|---|
+| SR-11 | P2 | Personalized discovery | Netflix-like book recommendations using read/liked books, genres, authors and series, with optional feedback ("interested", "not for me"). | Start with transparent, deterministic on-device ranking and explain "Because you liked…"; do not infer uncollected reading behavior or call paid AI APIs. Exclude books already owned by default, identify wishlist books, and avoid spoilers. Validate whether suggestions are useful before considering collaborative filtering. | research |
+| SR-12 | P1 | Book details | Tap a book to open an animated book-like details view instead of a static page. | Smooth cover-to-detail transition or subtle opening-book animation, responsive on phones; preserve navigation, focus, Back action; honor reduced-motion and low-end device performance. No expensive 3D requirement. | design |
+| SR-13 | P1 | Settings | Make Settings and Theme settings easier to find and organize with instant preview. | Clear sections for Appearance, Reading, Data & Sync, Privacy, About; show saved state; theme changes preview and can be reverted; no hidden settings behind reading goal. Keyboard + mobile QA. | design |
+| SR-14 | P1 | Reading progress UX | Compare four input modes: slider, number wheel, +/- stepper, numeric text. Use tabs/segmented control to avoid four simultaneous competing controls. | Keep all modes available and synchronized; one selected mode at a time; preserve last-selected mode on trusted device. Test accessibility and update granularity. | specified |
+| SR-15 | P1 | Privacy-first UX analytics | Determine which current-page input method is most usable, not merely most clicked. | Explicitly opt-in to local-only anonymous interaction aggregates; per-mode selections, successful saves, corrections, switches, elapsed interaction time. Never store book title/page number/user ID in telemetry; provide view/reset controls, avoid external network calls. Avoid measuring until opt-in. Compare test results with user feedback. | design |
+| SR-16 | P1 | Intake search fallback | After photo/barcode failure, allow title search to find book cover, author, edition and total pages. | Reuse SR-02 workflow and existing provider adapters, show provenance and confidence, display alternatives for edition ambiguity, allow manual save even if no matches. No unauthorized scraping. | specified |
+
+### Reading progress experiment
+
+Four modes are **presentation choices**, not different data models. A single `currentPage` value drives them all. Default to existing or best observed mode until device testing; do not assume tabs alone improve usability. Test screen widths, thumb reach, precision, large jumps vs small increments, and voice/keyboard access. Analytics cannot establish preference from raw selection counts because default placement biases counts. Compare *completed edits per exposure*, *correction rate*, *switching*, *time to successful update*, and optional subjective preference. For a two-person app, interpret results qualitatively, with no statistical-significance claims.
+
+### Recommendation engine experiment
+
+Phase A: suggest related unread books using confirmed title/author/genre/series and ratings that are already stored; filter duplicates and owned titles, mark availability/uncertainty and display an explanation. Phase B: thumb-up/down or dismiss to improve rankings, stored locally with the user account's permission. Phase C (optional only after evidence): more advanced ranking or external recommendation sources, subject to privacy, licensing, cost and explicit decision. Recommendations must not block core intake or make promises of Netflix-level accuracy.
+
 ## Suggested focus groups
-- **Now:** SR-01, SR-02, SR-03; related smoke tests SR-04 and SR-06.
-- **After:** SR-05, SR-07, SR-08, SR-09, SR-10.
-- **Later inbox (not yet prioritized):** URL-based book lookup; series order and missing books; quotes/notes; collection location labels; partner-specific wishlist view and sharing; source availability/ToS; optional cover comparison and independent scanner SDK.
+- **Now (approved scope):** SR-01, SR-02, SR-03, including SR-16 as part of SR-02; related smoke tests SR-04 and SR-06.
+- **After intake is verified:** SR-05, SR-07, SR-08, SR-09, SR-10, SR-14 and SR-15.
+- **Experience exploration after core stability:** SR-11, SR-12, SR-13.\n- **Later inbox (not yet prioritized):** URL-based book lookup; series order and missing books; quotes/notes; collection location labels; partner-specific wishlist view and sharing; source availability/ToS; optional cover comparison and independent scanner SDK.
 
 ## Related work and safety gates
 - PR #7: personal release candidate, **review only**, do not merge without Dor's approval.
@@ -58,4 +89,4 @@ Related PR / issue:
 ```
 
 ## Change log
-- 2026-12-21: Initial consolidated queue based on Dor's cover/manual-entry/page-count requests and existing release documentation. No implementation or production changes.
+- 2026-12-21: Refined the first three tasks into one fallback-first intake workflow; added recommendations, animated book details, settings/themes, tabbed progress controls and privacy-first measurement. Planning only, no app changes.\n- 2026-12-21: Initial consolidated queue based on Dor's cover/manual-entry/page-count requests and existing release documentation. No implementation or production changes.
