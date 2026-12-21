@@ -25,7 +25,10 @@ let last=null;
 function undoable(label,undo){last={label,undo,at:Date.now()};notify(label,{label:'Undo',run:runUndo})}
 async function runUndo(){const u=last;last=null;if(!u)return;try{await u.undo();notify('Undone: '+u.label)}catch(e){notify('Could not undo: '+e.message)}}
 /* Each step works on the current library, so changes made since then on another device are kept. */
-function undoEdit(before){return ()=>{const b=book(before.id);if(!b)throw Error('the book is no longer here');Object.assign(b,structuredClone(before));rebuildIndex();persist('Undo edit',b.title);render()}}
+/* Only the fields this edit changed go back, and only where nobody changed them since. Others are reported, not overwritten. */
+function undoEdit(before){const after=structuredClone(book(before.id)||{}),same=(x,y)=>JSON.stringify(x??'')===JSON.stringify(y??'');return ()=>{const b=book(before.id);if(!b)throw Error('the book is no longer here');let kept=0;
+ for(const k of Object.keys({...before,...after})){if(k==='id'||same(before[k],after[k]))continue;if(same(b[k],after[k]))b[k]=structuredClone(before[k]);else kept++}
+ rebuildIndex();persist('Undo edit',b.title);render();if(kept)setTimeout(()=>notify(kept+(kept===1?' field was':' fields were')+' changed again since, so '+(kept===1?'it was':'they were')+' kept.'),2700)}}
 function undoAdd(id){return async()=>{const b=book(id);if(!b)return;await trash(b);Covers.drop(id);state.books=state.books.filter(x=>x.id!==id);rebuildIndex();persist('Undo add',b.title);render()}}
 
 /* ---- snapshots: one per changed day; 7 days, then one a week for 4 weeks, one a month for 12 months ---- */

@@ -60,6 +60,13 @@ with sync_playwright() as pw:
     pg.locator('input[name=title]').fill('Wrong Title'); pg.locator('#book-form button[type=submit]').click()
     pg.locator('#toast button').click(); pg.wait_for_function("state.books.some(b=>b.title==='The Silent Orchard')")
     assert not pg.evaluate("state.books.some(b=>b.title==='Wrong Title')")
+    # Undo of an edit leaves a later change to another field, and a later change to the same field, alone.
+    sid = pg.evaluate("state.books.find(b=>b.title==='The Silent Orchard').id")
+    pg.evaluate(f"openBook('{sid}')"); pg.locator('input[name=title]').fill('Edited Title'); pg.locator('input[name=author]').fill('Edited Author'); pg.locator('#book-form button[type=submit]').click()
+    expect(pg.locator('#toast button')).to_have_text('Undo')
+    pg.evaluate(f"(()=>{{const b=state.books.find(x=>x.id==='{sid}');b.author='Changed Elsewhere';b.notes='from the other device'}})()")
+    pg.locator('#toast button').click(); pg.wait_for_function(f"state.books.find(x=>x.id==='{sid}').title==='The Silent Orchard'")
+    assert pg.evaluate(f"[state.books.find(x=>x.id==='{sid}').author,state.books.find(x=>x.id==='{sid}').notes]") == ['Changed Elsewhere','from the other device']
     # Delete goes to the trash; restore brings it back as a new book with the same details.
     bid = pg.evaluate("state.books.find(b=>b.title==='The Silent Orchard').id")
     pg.evaluate(f"document.body.insertAdjacentHTML('beforeend','<button id=x data-action=confirm-delete data-id={bid}></button>');document.querySelector('#x').click();document.querySelector('#x').remove()")

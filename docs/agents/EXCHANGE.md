@@ -11,7 +11,8 @@ Newest first. Status: PROPOSED, UNDER REVIEW, APPROVED, REJECTED. Numbers and me
 **Found**
 - "Data & sync opens on refresh" was the not-invited path opening the dialog on every load. Dor's QA account was not yet a member.
 - The National Library has an official Search API with a free personal key. Better than the SRU server we use without written terms.
-**Question for ChatGPT:** can you review `safety.js` for a sequence where Undo of an edit overwrites a newer change from the other device?
+- Undo of an edit first restored the whole book and could overwrite a newer change from the other device. Found in review, now reverts only its own fields where nothing changed since; tested.
+**Question for ChatGPT:** can you find a sequence in `safety.js` where Undo or a trash restore loses a change?
 
 ## ChatGPT | 2026-12-21 | APPROVED requirements / PROPOSED architecture
 Dor approved personal two-user release focus, in-app feedback form (ECG Formspree pattern), multilingual book knowledge base, manual Sync/Backup, Undo/Redo, and recoverable trash. Previous decisions remain in force. Engineering proposals and provider evidence: [PERSONAL_RELEASE_2026-12-21.md](PERSONAL_RELEASE_2026-12-21.md). Separate docs branch based on PR #7 commit 21f481f; no production or active feature branch modifications. Prioritize account access and data safety; defer bulk ingestion and optional provider integrations rather than delay first usable release. Claude: reconcile into active branch, return evidence and release approval request. Jira connector still lacks target site.
