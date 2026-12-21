@@ -1,0 +1,25 @@
+"use strict";
+/* Report a bug, inside the app. Nothing is sent automatically and no public issue is created.
+   The report holds what the user typed, and, only if ticked, a diagnostic summary shown before saving: build, browser, screen size,
+   environment and sync state. Never book titles, notes, photos, emails, tokens or logs.
+   Reports are kept on this device until copied or downloaded. Sending to a private inbox (Formspree or Firestore) is a later step:
+   it needs Dor's endpoint and a rules review (docs/BUG_REPORTS.md). */
+(root=>{
+const KEY='serialreader-bug-reports';
+const read=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}};
+const write=a=>{try{localStorage.setItem(KEY,JSON.stringify(a.slice(-50)));return true}catch{return false}};
+function diagnostics(){const h=root.serialCloud?.health?.()||{},ua=navigator.userAgent,os=/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Mac/.test(ua)?'macOS':/Windows/.test(ua)?'Windows':/Linux/.test(ua)?'Linux':'other',br=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'other';
+ return {build:root.Scanner?.VERSION?'scanner '+root.Scanner.VERSION:'',cache:'',environment:root.SERIALREADER_ENV?.name||'',page:typeof page==='string'?page:'',view:typeof view==='string'?view:'',screen:innerWidth+'x'+innerHeight,os,browser:br,online:navigator.onLine,sync:h.phase||'',waiting:root.serialCloud?.snapshot?.().pending||0,books:Array.isArray(state?.books)?state.books.length:0}}
+function text(r){return ['SerialReader report '+r.id,'Type: '+r.type,'Area: '+r.area,'Date: '+r.at,'','What happened:',r.what,'',r.steps?'Steps:\n'+r.steps+'\n':'',r.diag?'Diagnostics: '+Object.entries(r.diag).filter(([,v])=>v!==''&&v!==null).map(([k,v])=>k+'='+v).join(', '):'Diagnostics: not included'].join('\n')}
+const AREAS=['Adding books','Scanner','Library and lists','Reading progress','Covers','Sync and backup','Settings and themes','Other'];
+function open(){const saved=read(),d=diagnostics();
+ showDialog('Report a bug','<form id="bug-form"><div class="form-grid"><label class="field">Type<select name="type"><option>Bug</option><option>Idea</option><option>Other</option></select></label><label class="field">Area<select name="area">'+AREAS.map(a=>'<option>'+a+'</option>').join('')+'</select></label><label class="field full">What happened<textarea name="what" dir="auto" rows="4" maxlength="4000" required></textarea></label><label class="field full">How to make it happen again (optional)<textarea name="steps" dir="auto" rows="3" maxlength="4000"></textarea></label><label class="checkline full"><input type="checkbox" name="diag" checked> Include this summary: <code>'+escape(Object.entries(d).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join(', '))+'</code></label><p class="subtle full">No book titles, notes, photos or account details are included. The report is kept on this device; copy or download it to share it.</p></div><div class="form-actions"><button class="primary" type="submit">Save report</button></div></form>'+(saved.length?'<div class="data-section"><h3>Saved reports</h3><ul class="safety-list">'+saved.slice().reverse().map(r=>'<li><span dir="auto">'+escape(r.id)+' · '+escape(r.type)+' · '+escape(r.what.slice(0,60))+'</span><span><button class="secondary" type="button" data-bug="copy" data-id="'+escape(r.id)+'">Copy</button> <button class="secondary" type="button" data-bug="download" data-id="'+escape(r.id)+'">Download</button> <button class="secondary" type="button" data-bug="drop" data-id="'+escape(r.id)+'">Remove</button></span></li>').join('')+'</ul></div>':''),'bug')}
+document.addEventListener('submit',e=>{if(e.target.id!=='bug-form')return;e.preventDefault();e.stopImmediatePropagation();const f=new FormData(e.target),what=String(f.get('what')||'').trim();if(!what)return;
+ const r={id:'SR-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6).toUpperCase(),at:new Date().toISOString(),type:String(f.get('type')),area:String(f.get('area')),what:what.slice(0,4000),steps:String(f.get('steps')||'').trim().slice(0,4000),diag:f.has('diag')?diagnostics():null,status:'saved'};
+ if(!write([...read(),r])){notify('The report could not be stored here. Copy it instead.');navigator.clipboard?.writeText(text(r)).catch(()=>{});return}open();notify('Report '+r.id+' saved on this device')},true);
+document.addEventListener('click',async e=>{if(e.target.closest('[data-action=bug]')){e.preventDefault();open();return}const b=e.target.closest('[data-bug]');if(!b)return;const r=read().find(x=>x.id===b.dataset.id);if(!r)return;
+ if(b.dataset.bug==='copy'){try{await navigator.clipboard.writeText(text(r));notify('Copied '+r.id)}catch{notify('Copy is blocked here. Use Download.')}}
+ else if(b.dataset.bug==='download')download(r.id+'.txt',text(r),'text/plain;charset=utf-8');
+ else if(b.dataset.bug==='drop'){write(read().filter(x=>x.id!==r.id));open()}});
+root.BugReports={open,read,text,diagnostics};
+})(typeof window!=='undefined'?window:globalThis);

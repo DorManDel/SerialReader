@@ -45,3 +45,5 @@ i[data-icon] svg *,.intake-symbol svg *,.destination-toggle svg *,.intake-destin
 /* Short laptop screens: the side menu scrolls on its own, so Settings stays reachable with the reading goal shown. */
 .sidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .kb-details{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+#toast.has-action{pointer-events:auto}#toast button{margin-inline-start:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
+.safety-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.safety-list li{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
