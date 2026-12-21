@@ -22,6 +22,7 @@ async function imageFromFile(f,coverMode){
   if(coverMode)photo=await photoThumb(f);catalogPhoto=photo;
   const r=await Scanner.scan(f,{alive,cover:coverMode,known:knownScans(),onStatus:t=>{if(alive())intakeStatus(t)}});if(!alive()||r.kind==='cancelled')return;
   if(r.kind==='isbn'){await lookupAndOpen(r.isbn,'isbn',photo);return}
+  if(r.kind==='none'&&r.otherCode){const k=await KB.byCode(r.otherCode).catch(()=>null);if(k&&alive()){showScanResult({status:'known',best:{book:k},alternatives:[{book:k}]},{title:k.title,author:k.author},'',r.otherCode);return}}
   if(r.kind==='none'){lastScan=r.otherCode?{status:'code',offered:[],words:'',code:r.otherCode}:null;intakeStatus(r.otherCode?'This barcode ('+r.otherCode+') is a store or Danacode number, not an ISBN. Scan the cover or search by title.':'No ISBN barcode found. Scan the cover or search by title.');return}
   showScanResult(r.result,guessOCR(r.text,r.lines),r.text,r.otherCode);
  }catch(e){if(alive()){if(photo){openBook(null,{cover:isPrivateCloud()?'':photo});notify('The photo could not be read. Enter details manually. No image was uploaded.')}else intakeStatus('Could not read this image. Try JPEG or PNG.')}}
@@ -34,9 +35,13 @@ function catalogNorm(s){return String(s||'').normalize('NFKD').replace(/\p{M}/gu
 function catalogSimilarity(a,b){a=catalogNorm(a);b=catalogNorm(b);if(!a||!b)return 0;if(a===b)return 1;const x=new Set(a.split(' ')),y=new Set(b.split(' '));return 2*[...x].filter(v=>y.has(v)).length/(x.size+y.size)}
 function catalogRank(b,title,author){return .75*catalogSimilarity(b.title,title)+(String(author||'').trim()? .25*catalogSimilarity(b.author,author):0)+(b.cover? .02:0)}
 const catalogClean=Catalogs.clean;
+/* Books confirmed before come first and work offline. A catalog failure then still leaves an answer. */
 async function catalogLookup(title,author=''){
  const q=title.trim().slice(0,200),a=author.trim().slice(0,160);if(!q)throw Error('Enter a title first.');
- return (await Catalogs.byTitle(q,a)).sort((x,y)=>catalogRank(y,q,a)-catalogRank(x,q,a)).slice(0,12);
+ const known=await KB.find(q,a).catch(()=>[]);let found=[];
+ try{found=(await Catalogs.byTitle(q,a)).sort((x,y)=>catalogRank(y,q,a)-catalogRank(x,q,a))}catch(e){if(!known.length)throw e}
+ const seen=new Set(known.map(b=>KB.fold(b.title)+'|'+KB.fold(b.author)+'|'+(b.isbn||'')));
+ return [...known,...found.filter(b=>!seen.has(KB.fold(b.title)+'|'+KB.fold(b.author)+'|'+(b.isbn||'')))].slice(0,12);
 }
 async function catalogSearch(){
  const target=document.querySelector('#catalog-results'),status=document.querySelector('#intake-status'); if(!target)return;
@@ -44,8 +49,8 @@ async function catalogSearch(){
  intakeStatus('Searching catalogs…');target.textContent='';document.querySelector('#scan-suggestion')?.remove();catalogMatches=[];
  try{const matches=await catalogLookup(title,author);if(document.querySelector('#catalog-results')!==target||document.querySelector('#catalog-title').value!==title||document.querySelector('#catalog-author').value!==author)return;
  catalogMatches=matches;target.innerHTML=catalogCards(matches)+shopLinks(title,author);
- intakeStatus(matches.length?'Select the exact edition. You can correct every field before saving.':'No catalog match. Use these details without lookup, or search the linked stores.');
- }catch(e){if(document.querySelector('#intake-status')===status)intakeStatus(e.message)}
+ intakeStatus(matches.length?'Pick the closest book. Nothing is saved until you confirm; every field stays editable.':'No catalog match. Check the spelling, try fewer words, or add the book with these details now.');
+ }catch(e){if(document.querySelector('#intake-status')===status){intakeStatus(e.message+' You can add the book with these details now and complete it later.');target.innerHTML=shopLinks(title,author)}}
 }
 function cleanOCRLine(s){let t=String(s||'').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'').trim();return t.length>=2&&t.length<=100&&(t.match(/\p{L}/gu)||[]).length>=2&&!/^ISBN/i.test(t)?t:''}
 function guessOCR(text,geometry){const lines=String(text||'').split(/\n/).map(cleanOCRLine).filter(Boolean);if(!Array.isArray(geometry)||!geometry.length)return {title:lines[0]||'',author:lines[1]||''};const ranked=geometry.map(l=>({text:cleanOCRLine(l.text),confidence:Number(l.confidence)||0,height:Math.max(1,(l.bbox?.y1||0)-(l.bbox?.y0||0)),y:l.bbox?.y0||0})).filter(l=>l.text&&l.confidence>=35).sort((a,b)=>b.height-a.height||b.confidence-a.confidence);if(!ranked.length)return {title:'',author:''};const title=ranked[0],group=[title];for(const l of ranked.filter(l=>l.height>=title.height*.7).sort((a,b)=>a.y-b.y)){if(!group.includes(l)&&group.some(g=>Math.abs(g.y-l.y)<title.height*2))group.push(l)}const author=ranked.find(l=>!group.includes(l)&&l.confidence>=55&&l.height<title.height*.9&&l.text!==title.text);return {title:group.sort((a,b)=>a.y-b.y).map(l=>l.text).join(' ').slice(0,200),author:author?.text||''}}
@@ -53,7 +58,7 @@ const scanDraft=b=>({...b,cover:b.cover||(!isPrivateCloud()?catalogPhoto:'')});
 function pickCatalog(i){const b=catalogMatches[i];if(!b)return;openBook(null,scanDraft(b));notify('Review title, author and cover before saving.')}
 /* One explicit tap on the suggested book saves it through the normal form checks (required fields, duplicates). */
 function addCatalog(i){const b=catalogMatches[i];if(!b)return;openBook(null,scanDraft(b));document.querySelector('#book-form').requestSubmit()}
-function catalogCards(books){return books.map((b,i)=>'<button type="button" class="intake-option" data-sr="catalog-pick" data-index="'+i+'">'+(b.cover?'<img alt="" loading="lazy" style="width:54px;height:76px;object-fit:contain" src="'+escape(b.cover)+'">':'')+'<strong dir="auto">'+escape(b.title)+'</strong><small dir="auto">'+escape([b.author,b.year,b.level==='work'?'any edition':'',b.source,b.isbn].filter(Boolean).join(' · '))+'</small></button>').join('')}
+function catalogCards(books){return books.map((b,i)=>'<button type="button" class="intake-option" data-sr="catalog-pick" data-index="'+i+'">'+(b.cover?'<img alt="" loading="lazy" style="width:54px;height:76px;object-fit:contain" src="'+escape(b.cover)+'">':'')+'<strong dir="auto">'+escape(b.title)+'</strong><small dir="auto">'+escape([b.author,b.year,b.language,b.publisher,b.level==='work'?'any edition':b.level==='edition'?'this edition':'',b.source,b.isbn].filter(Boolean).join(' · '))+'</small>'+(b.subtitle?'<small dir="auto">'+escape(b.subtitle)+'</small>':'')+'</button>').join('')}
 function showScanResult(result,guess,txt,code=''){
  const known=result.status==='known',match=result.status==='match'||(known&&result.alternatives.length===1),books=match?[result.best.book]:result.alternatives.map(r=>r.book);catalogMatches=books;lastScan={status:result.status,offered:books.map(b=>b.title+' / '+b.author),words:ScanCore.tokens(txt).slice(0,40).join(' '),code};
  const intro=known?'You confirmed this book for the same cover or barcode before. Nothing is saved until you tap Add.':match?'Nothing is saved until you tap Add.':books.length?'Not certain. Pick the right book, or correct the title below.':(result.online===false?'Catalogs are unavailable right now. ':'No reliable match. ')+'Check the title and author, then search. Scanning the ISBN barcode is more reliable.';

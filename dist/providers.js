@@ -31,8 +31,9 @@ const cut=t=>String(t||'').split(/[^\p{L}\p{N}\p{M}'’׳"״]+/u).filter(Boolean
 /* ---- Open Library (works) ---- */
 const OL='https://openlibrary.org/search.json?';
 /* No ISBN field in word searches: Open Library returns every edition's, so the first is arbitrary, and it is slow. */
-const OL_FIELDS='&fields=title,author_name,number_of_pages_median,cover_i,key,edition_count';
-const fromOpenLibrary=j=>(j?.docs||[]).map(b=>({title:b.title,author:(b.author_name||[]).join(', '),pages:b.number_of_pages_median,cover:b.cover_i>0?'https://covers.openlibrary.org/b/id/'+b.cover_i+'-M.jpg':'',editions:b.edition_count,sourceUrl:/^\/works\/OL\d+W$/.test(b.key||'')?'https://openlibrary.org'+b.key:'',level:'work',source:'Open Library'})).map(clean);
+const OL_FIELDS='&fields=title,subtitle,author_name,number_of_pages_median,cover_i,key,edition_count,first_publish_year,language';
+const LANG={eng:'en',heb:'he',rus:'ru',fre:'fr',ger:'de',spa:'es',ita:'it',ara:'ar',yid:'yi'},oneLanguage=l=>Array.isArray(l)&&l.length===1?LANG[l[0]]||l[0]:'';
+const fromOpenLibrary=j=>(j?.docs||[]).map(b=>({title:b.title,subtitle:b.subtitle||'',year:b.first_publish_year?String(b.first_publish_year):'',language:oneLanguage(b.language),author:(b.author_name||[]).join(', '),pages:b.number_of_pages_median,cover:b.cover_i>0?'https://covers.openlibrary.org/b/id/'+b.cover_i+'-M.jpg':'',editions:b.edition_count,sourceUrl:/^\/works\/OL\d+W$/.test(b.key||'')?'https://openlibrary.org'+b.key:'',level:'work',source:'Open Library'})).map(clean);
 const openLibrary={id:'openlibrary',name:'Open Library',enabled:()=>true,
  byISBN:async isbn=>fromOpenLibrary(await getJson(OL+'isbn='+isbn+'&limit=1&fields=title,author_name,number_of_pages_median,cover_i')),
  /* The second question is asked only when the first did not settle it. */
@@ -42,7 +43,7 @@ const openLibrary={id:'openlibrary',name:'Open Library',enabled:()=>true,
 
 /* ---- Google Books (editions). Without a key it usually answers 429, so it is a bonus, never a dependency. ---- */
 const GB='https://www.googleapis.com/books/v1/volumes?printType=books&q=';
-const fromGoogle=j=>(j?.items||[]).map(b=>{const v=b.volumeInfo||{};return {title:v.title,author:(v.authors||[]).join(', '),pages:v.pageCount,genres:v.categories,isbn:(v.industryIdentifiers||[]).map(x=>x.identifier).find(isbnValid),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),sourceUrl:'https://books.google.com/books?id='+enc(b.id),level:'edition',source:'Google Books'}}).map(clean);
+const fromGoogle=j=>(j?.items||[]).map(b=>{const v=b.volumeInfo||{};return {title:v.title,subtitle:v.subtitle||'',author:(v.authors||[]).join(', '),publisher:v.publisher||'',year:String(v.publishedDate||'').match(/\d{4}/)?.[0]||'',language:v.language||'',pages:v.pageCount,genres:v.categories,isbn:(v.industryIdentifiers||[]).map(x=>x.identifier).find(isbnValid),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),sourceUrl:'https://books.google.com/books?id='+enc(b.id),level:'edition',source:'Google Books'}}).map(clean);
 const googleBooks={id:'google',name:'Google Books',enabled:()=>true,
  byISBN:async isbn=>fromGoogle({items:((await getJson(GB+'isbn:'+isbn+'&maxResults=5')).items||[]).filter(b=>(b.volumeInfo?.industryIdentifiers||[]).some(x=>isbnClean(x.identifier)===isbn))}),
  byWords:(ev,found,note)=>{const q=ev.hebrew?(ScanCore.phrases(ev,2).map(p=>p.join(' ')).join(' ')||''):ev.main.slice(0,5).map(w=>w.raw).join(' ');return q?once('gb:'+q,()=>getJson(GB+enc(q)+'&maxResults=10',8000).then(fromGoogle),note):Promise.resolve([])},
@@ -50,21 +51,24 @@ const googleBooks={id:'google',name:'Google Books',enabled:()=>true,
 
 /* ---- Wikidata (works, CC0). Official API. Asked for Hebrew books only: for English, Open Library already answers. ---- */
 const WD='https://www.wikidata.org/w/api.php?format=json&origin=*&';
-const entities=async(ids,props)=>ids.length?Object.values((await getJson(WD+'action=wbgetentities&languages=he%7Cen&props='+props+'&ids='+ids.slice(0,50).join('%7C'),7000)).entities||{}):[];
+const entities=async(ids,props)=>ids.length?Object.values((await getJson(WD+'action=wbgetentities&languages=he%7Cen%7Cru&props='+props+'&ids='+ids.slice(0,50).join('%7C'),7000)).entities||{}):[];
 const claim=(e,p)=>(e.claims?.[p]||[]).map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
 /* film, film series, television series, album */
 const NOT_A_BOOK=new Set(['Q11424','Q24856','Q5398426','Q482994']);
-async function wikidataSearch(texts,note){return once('wd:'+texts.join('|'),async()=>{
+/* The label in the script of the search, so a Russian search shows Russian titles. */
+const scriptOf=t=>/\p{Script=Hebrew}/u.test(t)?'he':/\p{Script=Cyrillic}/u.test(t)?'ru':'en';
+async function wikidataSearch(texts,note){const want=scriptOf(texts.join(' ')),label=e=>e.labels?.[want]?.value||e.labels?.he?.value||e.labels?.en?.value||e.labels?.ru?.value||'';return once('wd:'+texts.join('|'),async()=>{
  const found=await Promise.allSettled(texts.map(t=>getJson(WD+'action=query&list=search&srnamespace=0&srlimit=8&srsearch='+enc('haswbstatement:P50 '+t),7000)));if(found.every(r=>r.status==='rejected'))throw found[0].reason;
  const ids=[...new Set(found.flatMap(r=>(r.value?.query?.search||[]).map(x=>x.title)))],items=(await entities(ids,'labels%7Cclaims')).filter(e=>claim(e,'P50').length&&!claim(e,'P31').some(v=>NOT_A_BOOK.has(v.id)));
- const people=Object.fromEntries((await entities([...new Set(items.flatMap(e=>claim(e,'P50').map(v=>v.id)))],'labels')).map(e=>[e.id,e.labels?.he?.value||e.labels?.en?.value||'']));
- return items.map(e=>clean({title:e.labels?.he?.value||e.labels?.en?.value,author:claim(e,'P50').map(v=>people[v.id]).filter(Boolean).join(', '),pages:Number(claim(e,'P1104')[0]?.amount)||0,year:String(claim(e,'P577')[0]?.time||'').match(/\d{4}/)?.[0]||'',sourceUrl:'https://www.wikidata.org/wiki/'+e.id,level:'work',source:'Wikidata'})).filter(b=>b.title&&b.author)},note)}
+ const people=Object.fromEntries((await entities([...new Set(items.flatMap(e=>claim(e,'P50').map(v=>v.id)))],'labels')).map(e=>[e.id,label(e)]));
+ return items.map(e=>clean({title:label(e),author:claim(e,'P50').map(v=>people[v.id]).filter(Boolean).join(', '),pages:Number(claim(e,'P1104')[0]?.amount)||0,year:String(claim(e,'P577')[0]?.time||'').match(/\d{4}/)?.[0]||'',sourceUrl:'https://www.wikidata.org/wiki/'+e.id,level:'work',source:'Wikidata'})).filter(b=>b.title&&b.author)},note)}
 /* One misread letter is allowed in longer words. */
 const loosely=w=>w.length>=5?w+'~1':w;
 const wikidata={id:'wikidata',name:'Wikidata',enabled:()=>true,
  primary:ev=>ev.hebrew,
  async byWords(ev,found,note){const P=ScanCore.phrases(ev,4).filter(p=>p.join('').length>2).slice(0,3);return P.length?wikidataSearch(P.map(p=>p.slice(0,5).map(loosely).join(' ')),note):[]},
- byTitle:async title=>hebrew(title)?wikidataSearch([cut(title).join(' ')]):[]};
+ /* Any script. A typed title with a typo gets a second, tolerant try. */
+ byTitle:async title=>{const w=cut(title).slice(0,6);if(!w.length)return [];const first=await wikidataSearch([w.join(' ')]);return first.length?first:wikidataSearch([w.map(loosely).join(' ')])}};
 
 /* ---- National Library of Israel (editions). Experimental: off in production until its terms are confirmed (P11). ---- */
 const unxml=s=>s.replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').trim();
@@ -73,7 +77,7 @@ function fromNLI(xml){return [...String(xml||'').matchAll(/<record\b[^>]*>\s*<le
  const all=[...m[2].matchAll(/<datafield\b([^>]*)>([\s\S]*?)<\/datafield>/g)].map(f=>({tag:f[1].match(/tag="(\d+)"/)?.[1],sub:[...f[2].matchAll(/<subfield code="(.)">([\s\S]*?)<\/subfield>/g)].map(s=>[s[1],unxml(s[2])])}));
  const take=(tag,codes)=>all.filter(f=>f.tag===tag).map(f=>f.sub.filter(s=>codes.includes(s[0])).map(s=>s[1]).join(' ')),trim=s=>String(s||'').replace(/[\s\/:;,.=]+$/,'').trim();
  const name=trim(take('100','a')[0]).split(',').map(s=>s.trim()).filter(Boolean),title=trim(take('245','a')[0]),isbn=take('020','a').map(isbnClean).find(isbnValid),id=m[2].match(/<controlfield tag="001">(\d+)</)?.[1];
- return clean({title,subtitle:trim(take('245','b')[0]),author:name.length>1?name[1]+' '+name[0]:name[0]||'',pages:(take('300','a')[0]||'').match(/\d{2,4}/)?.[0],isbn,year:(take('264','c')[0]||take('260','c')[0]||'').match(/(?:19|20)\d\d/)?.[0]||'',sourceUrl:id?'https://www.nli.org.il/he/books/NNL_ALEPH'+id+'/NLI':'',level:'edition',source:'National Library of Israel'})})}
+ return clean({title,subtitle:trim(take('245','b')[0]),publisher:trim(take('264','b')[0]||take('260','b')[0]),language:'he',author:name.length>1?name[1]+' '+name[0]:name[0]||'',pages:(take('300','a')[0]||'').match(/\d{2,4}/)?.[0],isbn,year:(take('264','c')[0]||take('260','c')[0]||'').match(/(?:19|20)\d\d/)?.[0]||'',sourceUrl:id?'https://www.nli.org.il/he/books/NNL_ALEPH'+id+'/NLI':'',level:'edition',source:'National Library of Israel'})})}
 const NLI='https://nli.alma.exlibrisgroup.com/view/sru/972NNL_INST?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=';
 const nli=(query,n,timeout,note)=>once('nli:'+n+query,()=>getText(NLI+n+'&query='+enc(query),timeout).then(fromNLI),note);
 /* Keep final letters: ScanCore folds them for comparison, the catalog does not. */

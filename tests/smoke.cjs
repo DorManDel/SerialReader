@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root=path.join(__dirname,'..','dist');
 const read=n=>fs.readFileSync(path.join(root,n),'utf8');
 const ctx=vm.createContext({document:{addEventListener(){}},window:{},validUrl:s=>{try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}},URL,console,AbortSignal,performance,setTimeout,setInterval,clearInterval,fetch:async()=>({ok:true,status:200,text:async()=>'',json:async()=>({docs:[{title:'Example',author_name:['Author'],number_of_pages_median:100}]})}),coverFor:n=>'https://covers.openlibrary.org/b/isbn/'+n+'-M.jpg'});
-vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.runInContext(read('providers.js'),ctx);ctx.Catalogs=ctx.window.Catalogs;vm.runInContext(read('scanner.js'),ctx);ctx.Scanner=ctx.window.Scanner;vm.runInContext(read('intake.js'),ctx);
+vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.runInContext(read('providers.js'),ctx);ctx.Catalogs=ctx.window.Catalogs;vm.runInContext(read('scanner.js'),ctx);ctx.Scanner=ctx.window.Scanner;vm.runInContext(read('kb.js'),ctx);ctx.KB=ctx.window.KB;vm.runInContext(read('intake.js'),ctx);
 (async()=>{
  assert.equal(vm.runInContext("isbnValid('9780141439518')",ctx),true);
  assert.equal(vm.runInContext("isbnValid('9780141439519')",ctx),false);
