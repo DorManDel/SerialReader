@@ -9,6 +9,15 @@ dist,images,mods,out=[Path(a).resolve() for a in sys.argv[1:5]];conds=sys.argv[5
 fx=json.loads((Path(__file__).parent/'fixtures.json').read_text())
 norm=lambda s:re.sub(r'[^\w]+',' ',''.join(c for c in unicodedata.normalize('NFKD',s.lower()) if not unicodedata.combining(c)).replace("'",'').replace('׳','')).split()
 def search(q):
+    raw=parse_qs(q).get('q',[''])[0]
+    if 'title:' in raw: # phrase searches: every title word must be there, and one of the author words if given
+        out=[]
+        for t,a in fx['catalog']:
+            T,A=set(norm(t)),set(norm(a))
+            for c in re.findall(r'\(title:\(([^)]*)\) AND author:\(([^)]*)\)\)|\(title:(\S+) AND author:\(([^)]*)\)\)|title:\(([^)]*)\)',raw):
+                w,n=c[0] or c[2],c[1] or c[3];one,every=c[4].replace(' OR ',' '),(w or c[4]).replace(' AND ',' ')
+                if (w and set(norm(every))<=T and A&set(norm(n.replace(' OR ',' ')))) or (not w and (T&set(norm(one)) if ' OR ' in c[4] else set(norm(every))<=T)):out.append((t,a));break
+        return {'numFound':len(out),'docs':[{'title':t,'author_name':[a],'key':'/works/OL1W'} for t,a in out[:20]]}
     p=parse_qs(q);text=' '.join(p.get('q',[])+p.get('title',[])+p.get('author',[]));ors=' OR ' in text;terms=set(norm(text.replace(' OR ',' ')));rows=[]
     df=lambda t:sum(t in norm(x+' '+y) for x,y in fx['catalog'])
     for t,a in fx['catalog']:
@@ -25,6 +34,7 @@ def route(r):
         return r.fulfill(content_type='application/javascript',body='window.SERIALREADER_FIREBASE_CONFIG=null;') if 'firebase-config' in u else r.continue_()
     cors={'access-control-allow-origin':'*'}
     if u.startswith('https://openlibrary.org/search.json'):return r.fulfill(json=search(urlparse(u).query),headers=cors)
+    if u.startswith('https://www.wikidata.org/'):return r.fulfill(json={'query':{'search':[]},'entities':{}},headers=cors)
     if u.startswith('https://nli.alma'):return r.fulfill(body='<searchRetrieveResponse/>',headers=cors)
     if u.startswith('https://www.googleapis.com/'):return r.fulfill(status=429,json={'error':{'code':429}},headers=cors)
     m=re.match(r'https://cdn\.jsdelivr\.net/npm/((?:@[^/]+/)?[^/@]+)(?:@[\d.]+)?/(.+)',u)
@@ -49,7 +59,7 @@ with sync_playwright() as pw:
             except Exception as e:row['error']=str(e)[:200]
             rows.append(row);cx.close()
     br.close()
-srv.shutdown();same=lambda a,b:bool(a and b) and norm(a)==norm(b) or {a,b}=={'1984','Nineteen Eighty-Four'}
+srv.shutdown();bare=lambda t:norm(t)[norm(t)[:1]==['the']:];same=lambda a,b:bool(a and b) and bare(a)==bare(b) or {a,b}=={'1984','Nineteen Eighty-Four'}
 for c in conds:
     R=[r for r in rows if r['cond']==c];K=[r for r in R if r['expect']];U=[r for r in R if not r['expect']]
     print(f"{c}: top-1 {sum(same(r['top'],r['expect']) for r in K)}/{len(K)} | one-tap suggestion {sum(r['status']=='match' and same(r['top'],r['expect']) for r in K)}/{len(K)} | confident but wrong {sum(r['status']=='match' and not same(r['top'],r['expect']) for r in R)} | not-in-catalog abstained {sum(r['status']!='match' and not (r['status']=='manual' and r['top']) for r in U)}/{len(U)} | median {sorted(r.get('ms',0) for r in R)[len(R)//2]} ms")

@@ -1,0 +1,73 @@
+{
+ "format": "serialreader-backup",
+ "version": 2,
+ "createdAt": "2026-12-20T00:00:00.000Z",
+ "contents": {
+  "books": 2,
+  "customCovers": 0,
+  "confirmedScans": 0,
+  "waitingChanges": 0
+ },
+ "checksum": "a3c0c5f59b204d9bbcee2561a8ab678dda2c19a4e0a2375e52f84902b6056217",
+ "goal": 6,
+ "year": 2026,
+ "theme": "burgundy",
+ "customThemes": [],
+ "favoriteThemes": [
+  "burgundy"
+ ],
+ "view": "gallery",
+ "sort": "custom",
+ "reduced": false,
+ "books": [
+  {
+   "id": "qa-b1",
+   "title": "QA B: The Other Reader",
+   "author": "Test Author Four",
+   "genres": [
+    "QA"
+   ],
+   "status": "Reading",
+   "rating": 0,
+   "liked": false,
+   "wishlist": false,
+   "started": "2026-12-05",
+   "finished": "",
+   "pages": 150,
+   "current": 30,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 0,
+   "color": "#82463f"
+  },
+  {
+   "id": "qa-b2",
+   "title": "QA B: ספר של חשבון ב",
+   "author": "סופר בדיוני",
+   "genres": [
+    "QA"
+   ],
+   "status": "Not read",
+   "rating": 0,
+   "liked": false,
+   "wishlist": false,
+   "started": "",
+   "finished": "",
+   "pages": 90,
+   "current": 0,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 1,
+   "color": "#82463f"
+  }
+ ],
+ "customCovers": {},
+ "scans": [],
+ "openChoices": []
+}

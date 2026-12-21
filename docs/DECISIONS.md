@@ -16,6 +16,16 @@ Only Dor moves an item to APPROVED. Arguments and evidence live in docs/agents/E
 - D12: Preserve the existing SerialReader visual design. No redesign, theme, typography, colors, branding, navigation or layout changes without Dor's explicit approval. Functional fixes and new features must reuse existing patterns where practical; flag any necessary visible change for review. Mobile scanner diagnostics may be developed independently without redesigning the production app.
 - D13: Audit the actual production site and latest preview end-to-end before release. Prioritize scanner reliability and a testable preview, then implement and verify approved cover and sync features; record reproducible defects, severity, evidence, fixes and remaining blockers. Resolve native Jira access in parallel using least privilege and independent DEH-1 read verification, without delaying scanner work. Track progress in DEH-29 and connectivity in DEH-7.
 
+- P9: Stay signed in on trusted devices, with explicit sign-out. Built.
+- P10: Offline changes are durable and sync by themselves, also after the page closes or the device restarts. Built.
+- P11: The National Library of Israel stays experimental, subject to verified terms, and off in production until approved.
+- P12: Functional and accessibility fixes, without redesign. Built, see AUDIT_2026-12-20.md.
+- Cloudflare Preview for `feature/r07-production-readiness`. Live, see QA_ENVIRONMENT.md.
+- D15: A separate Firebase project for tests, `serialreader-qa`, free Spark plan only.
+- D16: The reading goal box in the side menu can be shown or hidden in Settings. Hidden by default. The choice belongs to the device and is not synced, so the Firestore rules do not change.
+- Reading progress controls: number, slider, wheel and +/-, kept equal. Built.
+- Series management and quotes move to the release after this one. They stay in the backlog.
+
 These decisions do not approve merging PR #2 or #3, paid services, external photo uploads, the exact release route, or remaining P1-P8 proposals.
 
 ## PROPOSED, waiting for Dor
@@ -29,3 +39,5 @@ These decisions do not approve merging PR #2 or #3, paid services, external phot
 | P6 | Barcode first in the scan screen, cover second | Claude |
 | P7 | Targets: top-1 >= 90%, top-3 >= 95%, warm scan <= 5 s | ChatGPT |
 | P8 | Collaboration rules in the second half of AGENTS.md | ChatGPT |
+
+P1: see RELEASE_PLAN.md. P3: no longer blocking. P4: the OCR benchmark was done first, as a measurement, and led to PP-OCRv4 in the preview; Dor still approves it for release.
