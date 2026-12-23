@@ -15,7 +15,7 @@ Preview (QA project, invented data only): https://feature-r07-production-readi.s
 3. Optional: the partner signs in once on the preview, so her QA account can be approved and two-device sync tested.
 
 ## Release
-1. Approve and merge PR #7 into `main` (GitHub). Cloudflare deploys in about a minute.
+1. PR #7 targets `feature/r07-covers`, not `main` (found 2026-12-23). After approval: change PR #7's base to `main` and check it lists 95 commits and CI passes, then merge. Cloudflare deploys in about a minute. PRs #2–#6 are then included and can be closed.
 2. Open https://serialreader.pages.dev/, reload once. Data & sync should show "Synced" and the same number of books as before.
 3. Make one Backup now on each device.
 
