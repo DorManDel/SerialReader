@@ -80,7 +80,13 @@ with sync_playwright() as pw:
     fc.value.set_files(str(img));phone.locator('[data-cover=apply]').click();phone.locator('[name=notes]').fill('with cover');phone.locator('#book-form [type=submit]').click()
     laptop.wait_for_function("state.books[0].notes==='with cover'");phone.wait_for_function("document.querySelector('.book-card .cover img')?.src.startsWith('blob:')");synced(phone)
     laptop.evaluate("{state.books[0].rating=4;persist('t')}");phone.wait_for_function('state.books[0].rating===4');assert phone.evaluate("document.querySelector('.book-card .cover img').src.startsWith('blob:')"),'a remote change must not drop the local cover'
-    assert 'blob' not in json.dumps(stored(me)) and 'data:image' not in json.dumps(stored(me)) and laptop.locator('.book-card .cover img[src^=blob]').count()==0;print('PASS: book data syncs, the custom cover stays on its device and survives remote changes')
+    assert 'blob' not in json.dumps(stored(me)) and 'data:image' not in json.dumps(stored(me)),'book records never hold an image'
+    if not FAKE:  # D19: the cover reaches the account's private covers collection and the other device
+        phone.wait_for_function("Object.keys(JSON.parse(localStorage.getItem('serialreader-cover-outbox:'+serialCloud.scope())||'{}')).length===0",timeout=30000)
+        covers=admin('GET',f'users/{me}/covers').get('documents',[]);assert len(covers)==1 and covers[0]['fields']['image']['stringValue'].startswith('data:image/'),covers
+        laptop.wait_for_function("document.querySelector('.book-card .cover img')?.src.startsWith('blob:')",timeout=30000)
+        assert admin('GET',f'users/{them}/covers').get('documents',[])==[],'the other account has no covers'
+    print('PASS: book data syncs without images; the custom cover reaches the other device of the same account and survives remote changes')
     # ---- durable offline work ----
     T='Offline book';edit(laptop,f"Object.assign(b('{T}'),{{pages:300,current:120,notes:'start',status:'Reading'}})");settled(laptop);becomes(phone,T,'current',120)
     phone=reopen(c1);settled(phone);assert titles(phone)==[T];print('PASS: the sign-in and the library are still there after closing and reopening')
