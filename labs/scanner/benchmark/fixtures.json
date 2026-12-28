@@ -1,0 +1,497 @@
+{
+ "covers": [
+  {
+   "lang": "en",
+   "lines": [
+    "The Great",
+    "Gatsby"
+   ],
+   "author": "F. Scott Fitzgerald",
+   "bg": "#f3ead8",
+   "fg": "#222",
+   "font": "Liberation Serif",
+   "blurb": "A NOVEL",
+   "expect": "The Great Gatsby"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "To Kill a",
+    "Mockingbird"
+   ],
+   "author": "Harper Lee",
+   "bg": "#4b1f1f",
+   "fg": "#f5e6c8",
+   "font": "Liberation Serif",
+   "blurb": "WINNER OF THE PULITZER PRIZE",
+   "expect": "To Kill a Mockingbird"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "It Ends",
+    "With Us"
+   ],
+   "author": "COLLEEN HOOVER",
+   "bg": "#f4c6cf",
+   "fg": "#222",
+   "font": "Liberation Serif",
+   "top": 1,
+   "as": 110,
+   "ts": 90,
+   "blurb": "#1 NEW YORK TIMES BESTSELLER",
+   "expect": "It Ends With Us"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "The Hobbit"
+   ],
+   "author": "J.R.R. Tolkien",
+   "bg": "#274d36",
+   "fg": "#f2e9c9",
+   "font": "Liberation Serif",
+   "expect": "The Hobbit"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "Pride and",
+    "Prejudice"
+   ],
+   "author": "Jane Austen",
+   "bg": "#f3ead8",
+   "fg": "#222",
+   "font": "Liberation Sans",
+   "expect": "Pride and Prejudice"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "1984"
+   ],
+   "author": "GEORGE ORWELL",
+   "bg": "#111",
+   "fg": "#e8e8e8",
+   "font": "Liberation Serif",
+   "ts": 200,
+   "expect": "Nineteen Eighty-Four"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "The Seven",
+    "Husbands of",
+    "Evelyn Hugo"
+   ],
+   "author": "Taylor Jenkins Reid",
+   "bg": "#1f5a4a",
+   "fg": "#f3d9a0",
+   "font": "Liberation Serif",
+   "blurb": "A NOVEL",
+   "expect": "The Seven Husbands of Evelyn Hugo"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "IT"
+   ],
+   "author": "STEPHEN KING",
+   "bg": "#fff",
+   "fg": "#a01818",
+   "font": "Liberation Serif",
+   "top": 1,
+   "as": 105,
+   "ts": 220,
+   "expect": "It"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "Where the",
+    "Crawdads Sing"
+   ],
+   "author": "Delia Owens",
+   "bg": "#e88d4b",
+   "fg": "#231b3a",
+   "font": "Liberation Serif",
+   "blurb": "Over 12 million copies sold",
+   "expect": "Where the Crawdads Sing"
+  },
+  {
+   "lang": "en",
+   "lines": [
+    "The Midnight",
+    "Library"
+   ],
+   "author": "Matt Haig",
+   "bg": "#1d2b53",
+   "fg": "#f6e7a2",
+   "font": "Liberation Serif",
+   "expect": "The Midnight Library"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "סיפור על",
+    "אהבה וחושך"
+   ],
+   "author": "עמוס עוז",
+   "bg": "#efe6da",
+   "fg": "#2a1c24",
+   "font": "DejaVu Sans",
+   "expect": "סיפור על אהבה וחושך"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "מיכאל שלי"
+   ],
+   "author": "עמוס עוז",
+   "bg": "#234",
+   "fg": "#f3eacb",
+   "font": "DejaVu Sans",
+   "expect": "מיכאל שלי"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "יונה ונער"
+   ],
+   "author": "מאיר שלו",
+   "bg": "#efe6da",
+   "fg": "#2a1c24",
+   "font": "DejaVu Sans",
+   "blurb": "רב מכר",
+   "expect": "יונה ונער"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "אנשים טובים"
+   ],
+   "author": "ניר ברעם",
+   "bg": "#efe6da",
+   "fg": "#2a1c24",
+   "font": "FreeSans",
+   "expect": "אנשים טובים"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "קיצור תולדות",
+    "האנושות"
+   ],
+   "author": "יובל נח הררי",
+   "bg": "#fff",
+   "fg": "#2a1c24",
+   "font": "DejaVu Sans",
+   "blurb": "רב מכר עולמי",
+   "expect": "קיצור תולדות האנושות"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "האלכימאי"
+   ],
+   "author": "פאולו קואלו",
+   "bg": "#c98b2b",
+   "fg": "#2b1605",
+   "font": "DejaVu Sans",
+   "expect": "האלכימאי"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "צופן",
+    "דה וינצ׳י"
+   ],
+   "author": "דן בראון",
+   "bg": "#5a1414",
+   "fg": "#f5e2b0",
+   "font": "DejaVu Sans",
+   "expect": "צופן דה וינצ'י"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "אשמתי"
+   ],
+   "author": "מרסדס רון",
+   "bg": "#efe6da",
+   "fg": "#2a1c24",
+   "font": "FreeSans",
+   "expect": "אשמתי"
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "אישה בורחת",
+    "מבשורה"
+   ],
+   "author": "דויד גרוסמן",
+   "bg": "#efe6da",
+   "fg": "#2a1c24",
+   "font": "DejaVu Sans",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "lines": [
+    "אל תשכחי",
+    "לנשום"
+   ],
+   "author": "דניאל מוראליס",
+   "bg": "#f7d6dd",
+   "fg": "#2a1c24",
+   "font": "DejaVu Sans",
+   "expect": null
+  }
+ ],
+ "catalog": [
+  [
+   "The Great Gatsby",
+   "F. Scott Fitzgerald"
+  ],
+  [
+   "To Kill a Mockingbird",
+   "Harper Lee"
+  ],
+  [
+   "It Ends With Us",
+   "COLLEEN HOOVER"
+  ],
+  [
+   "The Hobbit",
+   "J.R.R. Tolkien"
+  ],
+  [
+   "Pride and Prejudice",
+   "Jane Austen"
+  ],
+  [
+   "Nineteen Eighty-Four",
+   "GEORGE ORWELL"
+  ],
+  [
+   "The Seven Husbands of Evelyn Hugo",
+   "Taylor Jenkins Reid"
+  ],
+  [
+   "It",
+   "STEPHEN KING"
+  ],
+  [
+   "Where the Crawdads Sing",
+   "Delia Owens"
+  ],
+  [
+   "The Midnight Library",
+   "Matt Haig"
+  ],
+  [
+   "סיפור על אהבה וחושך",
+   "עמוס עוז"
+  ],
+  [
+   "מיכאל שלי",
+   "עמוס עוז"
+  ],
+  [
+   "יונה ונער",
+   "מאיר שלו"
+  ],
+  [
+   "אנשים טובים",
+   "ניר ברעם"
+  ],
+  [
+   "קיצור תולדות האנושות",
+   "יובל נח הררי"
+  ],
+  [
+   "האלכימאי",
+   "פאולו קואלו"
+  ],
+  [
+   "צופן דה וינצ'י",
+   "דן בראון"
+  ],
+  [
+   "אשמתי",
+   "מרסדס רון"
+  ],
+  [
+   "1984",
+   "George Orwell"
+  ],
+  [
+   "Animal Farm",
+   "George Orwell"
+  ],
+  [
+   "Great Expectations",
+   "Charles Dickens"
+  ],
+  [
+   "Great Gatsby",
+   "F. Scott Fitzgerald"
+  ],
+  [
+   "Tender Is the Night",
+   "F. Scott Fitzgerald"
+  ],
+  [
+   "The Beautiful and Damned",
+   "F. Scott Fitzgerald"
+  ],
+  [
+   "Go Set a Watchman",
+   "Harper Lee"
+  ],
+  [
+   "It Starts with Us",
+   "Colleen Hoover"
+  ],
+  [
+   "Verity",
+   "Colleen Hoover"
+  ],
+  [
+   "Ugly Love",
+   "Colleen Hoover"
+  ],
+  [
+   "The Silmarillion",
+   "J.R.R. Tolkien"
+  ],
+  [
+   "The Lord of the Rings",
+   "J.R.R. Tolkien"
+  ],
+  [
+   "Emma",
+   "Jane Austen"
+  ],
+  [
+   "Persuasion",
+   "Jane Austen"
+  ],
+  [
+   "Daisy Jones and the Six",
+   "Taylor Jenkins Reid"
+  ],
+  [
+   "Malibu Rising",
+   "Taylor Jenkins Reid"
+  ],
+  [
+   "The Shining",
+   "Stephen King"
+  ],
+  [
+   "Misery",
+   "Stephen King"
+  ],
+  [
+   "Carrie",
+   "Stephen King"
+  ],
+  [
+   "The Library Book",
+   "Susan Orlean"
+  ],
+  [
+   "The Midnight Club",
+   "Christopher Pike"
+  ],
+  [
+   "The Humans",
+   "Matt Haig"
+  ],
+  [
+   "Love Story",
+   "Erich Segal"
+  ],
+  [
+   "A Novel Bookstore",
+   "Laurence Cosse"
+  ],
+  [
+   "The Great Alone",
+   "Kristin Hannah"
+  ],
+  [
+   "Pride",
+   "Ibi Zoboi"
+  ],
+  [
+   "Mockingjay",
+   "Suzanne Collins"
+  ],
+  [
+   "פנתר במרתף",
+   "עמוס עוז"
+  ],
+  [
+   "קופסה שחורה",
+   "עמוס עוז"
+  ],
+  [
+   "הבשורה על פי יהודה",
+   "עמוס עוז"
+  ],
+  [
+   "רומן רוסי",
+   "מאיר שלו"
+  ],
+  [
+   "עשו",
+   "מאיר שלו"
+  ],
+  [
+   "ההיסטוריה של המחר",
+   "יובל נח הררי"
+  ],
+  [
+   "21 מחשבות על המאה ה-21",
+   "יובל נח הררי"
+  ],
+  [
+   "אשמתך",
+   "מרסדס רון"
+  ],
+  [
+   "אשמתנו",
+   "מרסדס רון"
+  ],
+  [
+   "מלאכים ושדים",
+   "דן בראון"
+  ],
+  [
+   "מישהו לרוץ איתו",
+   "דויד גרוסמן"
+  ],
+  [
+   "עיין ערך אהבה",
+   "דויד גרוסמן"
+  ],
+  [
+   "ורוניקה מחליטה למות",
+   "פאולו קואלו"
+  ],
+  [
+   "הזהיר",
+   "פאולו קואלו"
+  ],
+  [
+   "איש טוב",
+   "פלוני אלמוני"
+  ],
+  [
+   "אהבה",
+   "פלונית אלמונית"
+  ]
+ ]
+}

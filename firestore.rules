@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function member(uid) {
+      return exists(/databases/$(database)/documents/members/$(uid))
+        && get(/databases/$(database)/documents/members/$(uid)).data.active == true;
+    }
+    function own(uid) { return signedIn() && request.auth.uid == uid && member(uid); }
+    function optionalString(d,k,n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    function optionalNumber(d,k,n) { return !(k in d) || (d[k] is int && d[k] >= 0 && d[k] <= n); }
+    function optionalBool(d,k) { return !(k in d) || d[k] is bool; }
+    function optionalUrl(d,k) { return !(k in d) || (d[k] is string && d[k].size() <= 2048 && (d[k] == '' || d[k].matches('https://.*'))); }
+    function bookValid(d) {
+      return d.keys().hasOnly(['title','author','genres','status','rating','liked','wishlist','started','finished','pages','current','minutes','notes','isbn','cover','sourceUrl','order','color','updatedAt'])
+        && d.keys().hasAll(['title','author','status','updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.author is string && d.author.size() > 0 && d.author.size() <= 160
+        && d.status in ['Not acquired','Not read','Reading','Read']
+        && (!('genres' in d) || (d.genres is list && d.genres.size() <= 15))
+        && optionalNumber(d,'rating',5) && optionalNumber(d,'pages',1000000)
+        && optionalNumber(d,'current',1000000) && optionalNumber(d,'minutes',10000000)
+        && optionalNumber(d,'order',1000000)
+        && optionalBool(d,'liked') && optionalBool(d,'wishlist')
+        && optionalString(d,'notes',20000) && optionalString(d,'isbn',32)
+        && optionalString(d,'started',10) && optionalString(d,'finished',10)
+        && optionalString(d,'color',7) && optionalUrl(d,'cover') && optionalUrl(d,'sourceUrl')
+        && d.updatedAt == request.time;
+    }
+    function prefsValid(d) {
+      return d.keys().hasOnly(['goal','year','theme','customThemes','favoriteThemes','view','sort','reduced','updatedAt'])
+        && optionalNumber(d,'goal',10000) && optionalNumber(d,'year',2200)
+        && optionalString(d,'theme',100) && optionalString(d,'view',20)
+        && optionalString(d,'sort',20) && optionalBool(d,'reduced')
+        && (!('customThemes' in d) || (d.customThemes is list && d.customThemes.size() <= 50))
+        && (!('favoriteThemes' in d) || (d.favoriteThemes is list && d.favoriteThemes.size() <= 50))
+        && d.updatedAt == request.time;
+    }
+    // The allowlist is administered only in the Firebase console or privileged admin SDK.
+    match /members/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+    match /users/{uid}/books/{bookId} {
+      allow read, delete: if own(uid);
+      allow create, update: if own(uid) && bookId.matches('[A-Za-z0-9_-]{1,128}') && bookValid(request.resource.data);
+    }
+    match /users/{uid}/settings/preferences {
+      allow read: if own(uid);
+      allow create, update: if own(uid) && prefsValid(request.resource.data);
+    }
+    // No client access to private messages yet. Separate feature and rules review required.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

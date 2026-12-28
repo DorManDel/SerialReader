@@ -1,0 +1,142 @@
+{
+ "format": "serialreader-backup",
+ "version": 2,
+ "createdAt": "2026-12-20T00:00:00.000Z",
+ "contents": {
+  "books": 5,
+  "customCovers": 0,
+  "confirmedScans": 0,
+  "waitingChanges": 0
+ },
+ "checksum": "aa64a4d7aa545cb502b919b0548a911b760ea2d9c54ad4187f9a2d577eb4a089",
+ "goal": 12,
+ "year": 2026,
+ "theme": "burgundy",
+ "customThemes": [],
+ "favoriteThemes": [
+  "burgundy"
+ ],
+ "view": "gallery",
+ "sort": "custom",
+ "reduced": false,
+ "books": [
+  {
+   "id": "qa-a1",
+   "title": "QA A: The Paper Lighthouse",
+   "author": "Test Author One",
+   "genres": [
+    "QA"
+   ],
+   "status": "Reading",
+   "rating": 0,
+   "liked": false,
+   "wishlist": false,
+   "started": "2026-12-01",
+   "finished": "",
+   "pages": 320,
+   "current": 120,
+   "minutes": 0,
+   "notes": "Use this book for progress and conflict tests.",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 0,
+   "color": "#82463f"
+  },
+  {
+   "id": "qa-a2",
+   "title": "QA A: חנות הספרים הדמיונית",
+   "author": "סופרת בדיונית",
+   "genres": [
+    "QA"
+   ],
+   "status": "Read",
+   "rating": 5,
+   "liked": true,
+   "wishlist": false,
+   "started": "2026-11-01",
+   "finished": "2026-11-20",
+   "pages": 210,
+   "current": 210,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 1,
+   "color": "#82463f"
+  },
+  {
+   "id": "qa-a3",
+   "title": "QA A: A Very Long Invented Title That Checks How Long Names Wrap on a Phone",
+   "author": "Test Author Two",
+   "genres": [
+    "QA"
+   ],
+   "status": "Not read",
+   "rating": 0,
+   "liked": false,
+   "wishlist": false,
+   "started": "",
+   "finished": "",
+   "pages": 0,
+   "current": 0,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 2,
+   "color": "#82463f"
+  },
+  {
+   "id": "qa-a4",
+   "title": "QA A: Delete Me",
+   "author": "Test Author One",
+   "genres": [
+    "QA"
+   ],
+   "status": "Not read",
+   "rating": 0,
+   "liked": false,
+   "wishlist": false,
+   "started": "",
+   "finished": "",
+   "pages": 200,
+   "current": 0,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 3,
+   "color": "#82463f"
+  },
+  {
+   "id": "qa-a5",
+   "title": "QA A: Wish",
+   "author": "Test Author Three",
+   "genres": [
+    "QA"
+   ],
+   "status": "Not acquired",
+   "rating": 0,
+   "liked": false,
+   "wishlist": true,
+   "started": "",
+   "finished": "",
+   "pages": 200,
+   "current": 0,
+   "minutes": 0,
+   "notes": "",
+   "isbn": "",
+   "cover": "",
+   "sourceUrl": "",
+   "order": 4,
+   "color": "#82463f"
+  }
+ ],
+ "customCovers": {},
+ "scans": [],
+ "openChoices": []
+}

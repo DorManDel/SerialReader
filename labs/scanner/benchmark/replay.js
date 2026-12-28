@@ -1,0 +1,10 @@
+/* Replays recognized cover text against the live catalogs, so matcher versions can be compared on identical input.
+   Run in a browser tab on the site. window.__R = {set: {id: {c:[w,h], l:[[text,confidence,hebrew,x0,y0,x1,y1],…]}}}, __T = {id:[title,author]}. Texts from private photos are never committed. */
+(()=>{
+const engine=async(ref,nli)=>{const w={SERIALREADER_ENV:{nli}},get=f=>fetch('https://raw.githubusercontent.com/DorManDel/SerialReader/'+ref+'/dist/'+f).then(r=>r.text());
+ for(const f of ['scan-core.js','providers.js','scanner.js'])new Function('window','ScanCore','Catalogs','PaddleOCR',await get(f))(w,w.ScanCore,w.Catalogs,{prewarm(){}});return w};
+const run=window.__replay=async(ref,set,nli)=>{const w=await engine(ref,nli),out=[],N=w.ScanCore.norm;for(const id of Object.keys(window.__R[set]).sort()){const r=window.__R[set][id],lines=r.l.map(l=>({text:l[0],confidence:l[1],engine:l[2]?'heb':'paddle',bbox:{x0:l[3],y0:l[4],x1:l[5],y1:l[6]}})).filter(l=>l.confidence>=45),trace={},t=performance.now();
+  let d;try{d=await w.Scanner.byWords(lines,trace,{width:r.c[0],height:r.c[1]})}catch(e){d={status:'error '+e.message}}const ms=Math.round(performance.now()-t),T=window.__T[id][0],ok=c=>{const x=N(c||'');return !!x&&(x===N(T)||N(T).startsWith(x)&&x.length>=N(T).length*.45||x.startsWith(N(T)))},cand=trace.candidates||[];
+  out.push({id,status:d.status,top:cand[0]?.title,ok:ok(cand[0]?.title),shown:d.status!=='none'&&[d.best,...(d.alternatives||[])].some(x=>ok(x?.book.title)),rank:cand.findIndex(c=>ok(c.title))+1,ms,score:cand[0]?.score,src:cand[0]?.source,prov:trace.providers?.map(p=>[p.id,p.ms,p.late?'late':p.error?'err':p.records].join(':')).join(' '),first:trace.firstMatchMs});await new Promise(r=>setTimeout(r,1100))}
+ const s=out.map(x=>x.ms).sort((a,b)=>a-b);return {ref:ref.slice(0,7),set,nli,n:out.length,right:out.filter(x=>x.status==='match'&&x.ok).length,wrong:out.filter(x=>x.status==='match'&&!x.ok).length,top1:out.filter(x=>x.ok&&x.status!=='none').length,shown:out.filter(x=>x.shown).length,medianMs:s[s.length>>1],maxMs:s.at(-1),rows:out}};
+})();
