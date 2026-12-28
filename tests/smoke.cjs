@@ -62,7 +62,7 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  assert.equal(config.appId.split(':')[1],config.messagingSenderId);
  assert.deepEqual(Object.keys(config).sort(),['apiKey','appId','authDomain','messagingSenderId','projectId','storageBucket'].sort());
  const PROD='serialreader-15f6e',pick=(host,source=read('firebase-config.js'),env=read('env.js'))=>{const c=vm.createContext({window:{location:{hostname:host}}});if(env)vm.runInContext(env,c);vm.runInContext(source,c);return c.window};
- for(const [host,project,nli] of [['serialreader.pages.dev',PROD,false],['feature-r06-firebase-sync.serialreader.pages.dev',PROD,true],['feature-r07-production-readi.serialreader.pages.dev','serialreader-qa',true],['abc123.serialreader.pages.dev','serialreader-qa',true],['localhost',undefined,true],['evil-serialreader.pages.dev',undefined,false],['serialreader.pages.dev.example.com',undefined,false],['example.com',undefined,false]]){
+ for(const [host,project,nli] of [['serialreader.pages.dev',PROD,true],['feature-r06-firebase-sync.serialreader.pages.dev',PROD,true],['feature-r07-production-readi.serialreader.pages.dev','serialreader-qa',true],['abc123.serialreader.pages.dev','serialreader-qa',true],['localhost',undefined,true],['evil-serialreader.pages.dev',undefined,false],['serialreader.pages.dev.example.com',undefined,false],['example.com',undefined,false]]){
   const w=pick(host);assert.equal(w.SERIALREADER_FIREBASE_CONFIG?.projectId,project,host);assert.equal(w.SERIALREADER_ENV.nli,nli,host);}
  // QA setup missing, emptied, or pointed at production by mistake: a preview gets no cloud at all. Same when env.js did not load.
  const preview='feature-r07-production-readi.serialreader.pages.dev',config_=read('firebase-config.js');

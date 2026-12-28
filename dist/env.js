@@ -9,5 +9,5 @@ root.SERIALREADER_ENV=Object.freeze({
  backend:production||host==='feature-r06-firebase-sync.serialreader.pages.dev'?'production':preview?'qa':'none',
  /* D17 (Dor, 2026-12-28): the National Library catalog is on everywhere. Personal use by two people, one search per user action,
     source shown. A request for written terms stays open (docs/SOURCES_2026-12-21.md). To turn it off: false. */
- nli:true});
+ nli:production||preview||local});
 })(typeof window!=='undefined'?window:globalThis);
