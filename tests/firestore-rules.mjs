@@ -21,6 +21,25 @@ try {
  await assertSucceeds(setDoc(doc(partner,'users','partner','settings','preferences'),{goal:24,updatedAt:serverTimestamp()}));
  await assertFails(getDoc(doc(reader,'users','partner','settings','preferences')));
  await assertFails(setDoc(doc(reader,'messages','m1'),{text:'test'}));
+ await assertSucceeds(updateDoc(book(reader),{stamped:true,updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(book(reader),{stamped:'yes',updatedAt:serverTimestamp()}));
+ const cover=db=>doc(db,'users','reader','covers','b1'),img='data:image/webp;base64,UklGRg==';
+ await assertSucceeds(setDoc(cover(reader),{image:img,updatedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(cover(reader),{image:'',updatedAt:serverTimestamp()}));
+ await assertSucceeds(getDoc(cover(reader)));
+ for(const db of [partner,stranger,guest]){await assertFails(getDoc(cover(db)));await assertFails(setDoc(cover(db),{image:img,updatedAt:serverTimestamp()}));await assertFails(getDocs(collection(db,'users','reader','covers')));}
+ await assertFails(setDoc(cover(reader),{image:'https://example.com/x.png',updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(cover(reader),{image:'data:image/svg+xml;base64,PHN2Zz4=',updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(cover(reader),{image:'data:image/webp;base64,'+'A'.repeat(700001),updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(cover(reader),{image:img,owner:'x',updatedAt:serverTimestamp()}));
+ await assertSucceeds(deleteDoc(cover(reader)));
+ await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'users','reader','assets','bookplate'),{image:img})});
+ await assertSucceeds(getDoc(doc(reader,'users','reader','assets','bookplate')));
+ for(const db of [reader,partner])await assertFails(setDoc(doc(db,'users','reader','assets','bookplate'),{image:img}));
+ await assertFails(getDoc(doc(partner,'users','reader','assets','bookplate')));
+ await assertSucceeds(setDoc(doc(reader,'users','reader','settings','preferences'),{bookplate:{place:'page',auto:true,asked:true},updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(reader,'users','reader','settings','preferences'),{bookplate:{place:'spine'},updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(reader,'users','reader','settings','preferences'),{bookplate:{place:'page',image:img},updatedAt:serverTimestamp()}));
  await assertSucceeds(deleteDoc(book(reader)));
- console.log('PASS: private records, rejected anonymous and cross-user access, validated writes, no privilege escalation, messages closed');
+ console.log('PASS: private records, rejected anonymous and cross-user access, validated writes, no privilege escalation, messages closed; covers and bookplate private, validated and read-only where needed');
 } finally {await env.cleanup();}

@@ -54,7 +54,9 @@ async function catalogSearch(){
 }
 function cleanOCRLine(s){let t=String(s||'').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'').trim();return t.length>=2&&t.length<=100&&(t.match(/\p{L}/gu)||[]).length>=2&&!/^ISBN/i.test(t)?t:''}
 function guessOCR(text,geometry){const lines=String(text||'').split(/\n/).map(cleanOCRLine).filter(Boolean);if(!Array.isArray(geometry)||!geometry.length)return {title:lines[0]||'',author:lines[1]||''};const ranked=geometry.map(l=>({text:cleanOCRLine(l.text),confidence:Number(l.confidence)||0,height:Math.max(1,(l.bbox?.y1||0)-(l.bbox?.y0||0)),y:l.bbox?.y0||0})).filter(l=>l.text&&l.confidence>=35).sort((a,b)=>b.height-a.height||b.confidence-a.confidence);if(!ranked.length)return {title:'',author:''};const title=ranked[0],group=[title];for(const l of ranked.filter(l=>l.height>=title.height*.7).sort((a,b)=>a.y-b.y)){if(!group.includes(l)&&group.some(g=>Math.abs(g.y-l.y)<title.height*2))group.push(l)}const author=ranked.find(l=>!group.includes(l)&&l.confidence>=55&&l.height<title.height*.9&&l.text!==title.text);return {title:group.sort((a,b)=>a.y-b.y).map(l=>l.text).join(' ').slice(0,200),author:author?.text||''}}
-const scanDraft=b=>({...b,cover:b.cover||(!isPrivateCloud()?catalogPhoto:'')});
+/* A page count from a record of the work in general (any edition) is a hint, not a fact: it is offered next to the field, not filled in.
+   A count the user confirmed before (known book on this device) is used as it is. */
+const scanDraft=b=>{const d={...b,cover:b.cover||(!isPrivateCloud()?catalogPhoto:'')};if(b.level==='work'&&b.pages&&!b.known){d.pagesHint=b.pages;d.pages=0}return d};
 function pickCatalog(i){const b=catalogMatches[i];if(!b)return;openBook(null,scanDraft(b));notify('Review title, author and cover before saving.')}
 /* One explicit tap on the suggested book saves it through the normal form checks (required fields, duplicates). */
 function addCatalog(i){const b=catalogMatches[i];if(!b)return;openBook(null,scanDraft(b));document.querySelector('#book-form').requestSubmit()}

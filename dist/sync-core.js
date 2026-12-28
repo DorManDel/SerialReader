@@ -1,8 +1,8 @@
 /* Pure synchronization helpers. No credentials or network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SerialSync=api})(typeof window==='object'?window:globalThis,()=>{
 'use strict';
-const prefsKeys=['goal','year','theme','customThemes','favoriteThemes','view','sort','reduced'];
-const bookKeys=['title','author','genres','status','rating','liked','wishlist','started','finished','pages','current','minutes','notes','isbn','cover','sourceUrl','order','color'];
+const prefsKeys=['goal','year','theme','customThemes','favoriteThemes','view','sort','reduced','bookplate'];
+const bookKeys=['title','author','genres','status','rating','liked','wishlist','started','finished','pages','current','minutes','notes','isbn','cover','sourceUrl','order','color','stamped'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const select=(x,keys)=>Object.fromEntries(keys.filter(k=>x[k]!==undefined).map(k=>[k,clone(x[k])]));

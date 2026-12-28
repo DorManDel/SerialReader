@@ -36,6 +36,7 @@ jobs:
       - run: python tests/progress.py
       - run: python tests/ui.py
       - run: python tests/personal.py
+      - run: python tests/r08.py
   sync:
     runs-on: ubuntu-latest
     steps:

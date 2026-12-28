@@ -36,6 +36,8 @@ with sync_playwright() as pw:
     pg.locator('[data-sr=catalog-pick]').click()
     expect(pg.locator('.kb-details')).to_contain_text('A Novel'); expect(pg.locator('.kb-details')).to_contain_text('not your exact edition')
     assert pg.locator('input[name=title]').input_value() == 'The Silent Orchard'
+    assert pg.locator('input[name=pages]').input_value() == '', 'any-edition page count is only offered'
+    pg.locator('[data-action=use-pages]').click()
     pg.locator('#book-form button[type=submit]').click()
     n = pg.evaluate('state.books.length')
     # Undo of an add moves the book to the trash.

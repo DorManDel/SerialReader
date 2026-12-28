@@ -47,3 +47,19 @@ i[data-icon] svg *,.intake-symbol svg *,.destination-toggle svg *,.intake-destin
 .kb-details{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 #toast.has-action{pointer-events:auto}#toast button{margin-inline-start:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
 .safety-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.safety-list li{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+/* Bookplate (D20). Same panel look as other sections; the stamp is the only new element. */
+.plate-page{display:grid;gap:8px;justify-items:center;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.plate-page>strong{justify-self:start}
+.plate-img{width:min(220px,60%);height:auto;display:block}
+.plate-img.small{width:120px;margin:6px 0}
+.plate-intro{display:grid;justify-items:center;margin-bottom:8px}
+.cover-zone{position:relative}
+.plate-mark{position:absolute;right:6%;bottom:5%;width:34%;height:auto;opacity:.9;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.plate-toast{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:60}
+.plate-toast .plate-img{width:min(260px,55vw)}
+@keyframes plate-press{0%{transform:translateY(-40px) scale(1.7) rotate(-14deg);opacity:0}55%{transform:translateY(0) scale(.93) rotate(-3deg);opacity:1}72%{transform:scale(1.03) rotate(-2deg)}100%{transform:scale(1) rotate(-2deg);opacity:1}}
+@keyframes plate-ink{0%{filter:blur(1.5px) brightness(1.25)}100%{filter:none}}
+@keyframes plate-thud{0%,100%{transform:none}40%{transform:translateY(2px) scale(.995)}}
+.plate-pressed{animation:plate-press .62s cubic-bezier(.2,.9,.25,1.25) both,plate-ink .9s ease-out both}
+.plate-thud{animation:plate-thud .35s .3s ease-out}
+@media (prefers-reduced-motion:reduce){.plate-pressed,.plate-thud{animation:none}}

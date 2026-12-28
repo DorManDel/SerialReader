@@ -10,23 +10,51 @@ async function tx(mode,fn){const db=await open();return new Promise((ok,no)=>{co
 function remember(id,v){const old=loaded.get(id);if(old?.url)URL.revokeObjectURL(old.url);if(!v)loaded.delete(id);else loaded.set(id,v.none?{none:true}:{url:URL.createObjectURL(v.blob),blob:v.blob})}
 /* Read this account's covers into memory, then repaint. */
 async function reload(){const n=++run,prefix=scope()+':';try{const range=IDBKeyRange.bound(prefix,prefix+'\uffff'),[keys,vals]=await Promise.all([tx('readonly',s=>s.getAllKeys(range)),tx('readonly',s=>s.getAll(range))]);if(n!==run)return;for(const id of [...loaded.keys()])remember(id,null);keys.forEach((k,i)=>remember(k.slice(prefix.length),vals[i]));if(keys.length&&typeof render==='function')render()}catch{}}
-async function put(id,v){await tx('readwrite',s=>s.put(v,key(id)));remember(id,v);navigator.storage?.persist?.().catch(()=>{})}
-async function drop(id){if(!loaded.has(id))return;remember(id,null);await tx('readwrite',s=>s.delete(key(id))).catch(()=>{})}
+async function put(id,v){await tx('readwrite',s=>s.put(v,key(id)));remember(id,v);navigator.storage?.persist?.().catch(()=>{});queue(id,'put')}
+async function drop(id){if(!loaded.has(id))return;remember(id,null);await tx('readwrite',s=>s.delete(key(id))).catch(()=>{});queue(id,'drop')}
 const toData=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)}),SAFE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const fromData=s=>{const [head,body]=s.split(','),b=atob(body),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:head.slice(5,head.indexOf(';'))})};
 async function exportAll(books){const out={};for(const b of books){const c=loaded.get(b.id);if(c)out[b.id]=c.none?null:await toData(c.blob)}return out}
 /* ids: Map(old id in the backup -> id in this library) */
 async function importAll(data,ids){let n=0;for(const [old,v] of Object.entries(data&&typeof data==='object'?data:{})){const id=ids.get(old);if(!id)continue;try{if(v===null)await put(id,{none:true});else if(typeof v==='string'&&v.length<2000000&&SAFE.test(v)){await put(id,{blob:fromData(v)});n++}}catch{}}return n}
 
+/* ---- cloud: a custom cover appears on all of this account's devices (D19) ----
+   Each cover is one Firestore document, users/{uid}/covers/{bookId}, holding a WebP under 700,000 characters, or '' for "no cover".
+   The queue survives reloads and offline time. Last saved wins: a cover is one picture, there is nothing to merge.
+   Covers made before sync existed are sent once. A cover that was in the cloud and is gone there was removed on another device. */
+const OUTBOX='serialreader-cover-outbox:';
+const outbox=()=>{try{return JSON.parse(localStorage.getItem(OUTBOX+scope())||'{}')||{}}catch{return {}}};
+const saveOutbox=o=>{try{localStorage.setItem(OUTBOX+scope(),JSON.stringify(o))}catch{}};
+function queue(id,op){if(!/^u-/.test(scope()))return;const o=outbox();o[id]=op;saveOutbox(o);flush()}
+/* Smaller copy for the cloud: at most 600x900, WebP (JPEG where WebP cannot be written), quality lowered until it fits. */
+async function shrink(blob){const bmp=await createImageBitmap(blob),k=Math.min(1,W/bmp.width,H/bmp.height),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();
+ for(const q of [.82,.7,.55,.4]){let b=await new Promise(ok=>c.toBlob(ok,'image/webp',q));if(!b||b.type!=='image/webp')b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q));const d=b&&await toData(b);if(d&&d.length<=690000)return d}throw Error('cover too large')}
+let flushing=false;
+async function flush(){const f=window.serialCloud?.files;if(flushing||!f?.ready?.())return;flushing=true;
+ try{for(const [id,op] of Object.entries(outbox())){try{
+  if(op==='drop')await f.drop(id);
+  else{const v=await tx('readonly',s=>s.get(key(id)));if(v){await f.put(id,v.none?'':await shrink(v.blob));await tx('readwrite',s=>s.put({...v,cloud:true},key(id)))}}
+  const o=outbox();if(o[id]===op){delete o[id];saveOutbox(o)}}catch{/* stays queued for the next connection */}}}
+ finally{flushing=false}}
+async function fromCloud(docs){const o=outbox(),there=new Map(docs.map(d=>[d.id,d])),prefix=scope()+':';let changed=false;
+ for(const d of docs){if(o[d.id])continue;try{const v=await tx('readonly',s=>s.get(key(d.id)));if(v?.cloud&&v.at===d.at)continue;
+  const next=d.image===''?{none:true,cloud:true,at:d.at}:SAFE.test(d.image||'')?{blob:fromData(d.image),cloud:true,at:d.at}:null;if(!next)continue;
+  await tx('readwrite',s=>s.put(next,key(d.id)));remember(d.id,next);changed=true}catch{}}
+ try{const keys=await tx('readonly',s=>s.getAllKeys(IDBKeyRange.bound(prefix,prefix+'\uffff')));
+  for(const k of keys){const id=k.slice(prefix.length);if(there.has(id)||o[id])continue;const v=await tx('readonly',s=>s.get(k));
+   if(v?.cloud){await tx('readwrite',s=>s.delete(k));remember(id,null);changed=true}else if(v)o[id]='put'}}catch{}
+ saveOutbox(o);if(changed&&typeof render==='function')render();flush()}
+addEventListener('online',()=>flush());
+
 /* ---- form panel ---- */
 const button=(act,label,ico,cls='secondary')=>'<button type="button" class="'+cls+'" data-cover="'+act+'">'+icon(ico)+' '+label+'</button>';
-function panel(b,draftPhoto){pending=draftPhoto?{blob:fromData(draftPhoto)}:null;closeEditor();return '<div class="full cover-panel"><strong class="cover-title">Cover</strong><div class="cover-row"><div id="cover-preview"></div><div class="cover-tools">'+button('suggest','Suggestions','search')+button('gallery','Gallery','library')+button('camera','Camera','camera')+button('edit','Crop / rotate','edit')+button('remove','Remove','trash')+'</div></div><div id="cover-editor" hidden></div><div id="cover-options"></div><p class="subtle" id="cover-note" role="status"></p><input type="file" id="cover-file" accept="image/*" hidden><input type="file" id="cover-camera" accept="image/*" capture="environment" hidden></div>'}
+function panel(b,draftPhoto){pending=draftPhoto?{blob:fromData(draftPhoto)}:null;closeEditor();return '<div class="full cover-panel"><strong class="cover-title">Cover</strong><div class="cover-row"><div id="cover-preview"></div><div class="cover-tools">'+button('suggest','Suggestions','search')+button('google','Search Google','link')+button('paste','Paste','download')+button('gallery','Gallery','library')+button('camera','Camera','camera')+button('edit','Crop / rotate','edit')+button('remove','Remove','trash')+'</div></div><div id="cover-editor" hidden></div><div id="cover-options"></div><p class="subtle" id="cover-note" role="status"></p><input type="file" id="cover-file" accept="image/*" hidden><input type="file" id="cover-camera" accept="image/*" capture="environment" hidden></div>'}
 let current=null;
 function formBook(){const f=$('#book-form');return f?{id:f.dataset.id,title:f.elements.title.value,author:f.elements.author.value,isbn:isbnClean(f.elements.isbn.value),cover:validUrl(f.elements.cover.value),color:current?.color}:null}
 let previewUrl='';
 function state_(){const b=formBook(),saved=b&&loaded.get(b.id);return pending||(saved?saved.none?{none:true}:{blob:saved.blob}:null)}
 function refresh(note){const b=formBook(),box=$('#cover-preview');if(!b||!box)return;const s=state_();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=s?.blob?URL.createObjectURL(s.blob):'';const url=s?.none?'':previewUrl||b.cover||validCover(current?.cover)||coverFor(b.isbn);
- box.innerHTML=drawn(b,url);const n=$('#cover-note');if(n)n.textContent=note??(s?.blob?'This image is saved on this device only. Other devices show the catalog cover.':s?.none?'No cover image.':'');
+ box.innerHTML=drawn(b,url);const n=$('#cover-note');if(n)n.textContent=note??(s?.blob?(/^u-/.test(scope())?'Saved to your account: this cover appears on all your devices.':'This image is saved on this device only. Sign in to show it on your other devices.'):s?.none?'No cover image.':'');
  const rm=$('[data-cover=remove]');if(rm){const custom=!!s;rm.lastChild.textContent=custom?' Use catalog cover':' Remove'}const ed=$('[data-cover=edit]');if(ed)ed.disabled=!s?.blob}
 const drawn=(b,url)=>'<div class="cover" style="--bookcolor:'+color(b.color)+'"><div class="cover-fallback"><span>'+escape(b.title)+'</span><small>'+escape(b.author)+'</small></div>'+(url?'<img src="'+escape(url)+'" alt="Cover preview" referrerpolicy="no-referrer">':'')+'</div>';
 function attach(b){current=b;refresh()}
@@ -55,8 +83,16 @@ async function suggest(){const b=formBook(),box=$('#cover-options');if(!b.title.
  if($('#cover-options')!==box||!box)return;
  box.innerHTML=out.length?'<div class="cover-options">'+out.map(o=>'<button type="button" data-cover="pick" data-url="'+escape(o.url)+'" title="'+escape(o.label)+'" aria-label="Use cover: '+escape(o.label)+'"><img src="'+escape(o.url.replace('-L.jpg','-M.jpg'))+'" alt="" loading="lazy" referrerpolicy="no-referrer"></button>').join('')+'</div>':'';refresh(out.length?'Choose an edition. Catalog covers also appear on your other devices.':ok?'No catalog cover found. Use a photo or an image link.':'Catalogs are unavailable right now. Use a photo or an image link.')}
 
+/* ---- Google Images: Google does not allow its pages inside other sites, so this opens a new tab.
+   Copy an image there (long press, Copy image) and press Paste here, or copy the image link. ---- */
+function google(){const b=formBook();if(!b?.title.trim()){refresh('Enter a title first.');return}const q=[b.title,b.author==='Unknown author'?'':b.author,'book cover'].filter(Boolean).join(' ');
+ window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q),'_blank','noopener');refresh('Copy a cover in Google (long press, Copy image, or Copy image address), then come back and press Paste.')}
+async function useClip(blob,text){if(blob&&/^image\//.test(blob.type)){openEditor(blob);return true}const url=validUrl(String(text||'').trim());if(url){const f=$('#book-form');f.elements.cover.value=url;pending=loaded.has(f.dataset.id)||pending?{reset:true}:null;refreshReset();refresh('Cover link pasted. Save the book to keep it.');return true}return false}
+async function pasteCover(){try{if(navigator.clipboard?.read){for(const item of await navigator.clipboard.read()){const type=item.types.find(t=>t.startsWith('image/'));if(type&&await useClip(await item.getType(type)))return;if(item.types.includes('text/plain')&&await useClip(null,await (await item.getType('text/plain')).text()))return}}
+ else if(navigator.clipboard?.readText&&await useClip(null,await navigator.clipboard.readText()))return;refresh('Nothing to paste. Copy an image or an https:// image link first.')}catch{refresh('This browser blocked reading the clipboard. Long press the Cover link field and paste there, or save the image and use Gallery.')}}
+document.addEventListener('paste',e=>{if(!$('#book-form')||e.target.closest('input:not([name=cover]),textarea'))return;const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();openEditor(f)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cover]');if(!b||!$('#book-form'))return;const form=$('#book-form');switch(b.dataset.cover){
- case'suggest':suggest();break;case'gallery':$('#cover-file').click();break;case'camera':$('#cover-camera').click();break;
+ case'suggest':suggest();break;case'google':google();break;case'paste':pasteCover();break;case'gallery':$('#cover-file').click();break;case'camera':$('#cover-camera').click();break;
  case'edit':{const s=state_();if(s?.blob)openEditor(s.blob);break}
  case'remove':closeEditor();if(state_()){pending={reset:true};const id=form.dataset.id,saved=loaded.get(id);refreshReset(saved)}else{pending={none:true};refresh()}break;
  case'pick':pending=loaded.has(form.dataset.id)||pending?{reset:true}:null;form.elements.cover.value=b.dataset.url;$('#cover-options').innerHTML='';refreshReset();break;
@@ -67,6 +103,6 @@ document.addEventListener('change',e=>{if(['cover-file','cover-camera'].includes
 document.addEventListener('input',e=>{if(e.target.id==='cover-zoom'&&edit){const b=base();edit.zoom=b.fit*Math.pow(4*b.fill/b.fit,e.target.value/100);paint()}});
 /* Called after the book itself is saved. */
 async function commit(id){const wait=making,before=pending;pending=null;const p=wait?await wait:before;if(wait)pending=null;closeEditor();if(!p)return;try{if(p.reset)await drop(id);else await put(id,p.none?{none:true}:{blob:p.blob});render()}catch{notify('The book was saved, but its cover image could not be stored on this device.')}}
-window.Covers={get:id=>loaded.get(id),reload,panel,attach,commit,drop,exportAll,importAll};
+window.Covers={get:id=>loaded.get(id),reload,panel,attach,commit,drop,exportAll,importAll,fromCloud,flush};
 if('indexedDB'in window)reload();
 })();

@@ -8,6 +8,8 @@ vm.runInContext(read('scan-core.js'),ctx);ctx.ScanCore=ctx.window.ScanCore;vm.ru
  assert.equal(vm.runInContext("isbnValid('9780141439519')",ctx),false);
  assert.equal(vm.runInContext("isbnValid('0-14-143951-3')",ctx),true);
  assert.equal(vm.runInContext("isbnFromText('https://example.com/books/9780141439518')",ctx),'9780141439518');
+ assert.equal(vm.runInContext("isbnFromText('מסת\"ב 965-448-765-9 כל הזכויות שמורות')",ctx),'9654487659','printed Hebrew copyright page');
+ assert.equal(vm.runInContext("isbnFromText('ISBN 978-965-448-765-5')",ctx),'','a wrong check digit is not an ISBN');
  const x=await vm.runInContext("lookupISBN('9780141439518')",ctx);assert.equal(x.title,'Example');assert.equal(x.author,'Author');
  assert.equal((await vm.runInContext("lookupURL('https://example.com/book')",ctx)).sourceUrl,'https://example.com/book');
  await assert.rejects(vm.runInContext("lookupURL('http://example.com/book')",ctx));

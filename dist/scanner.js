@@ -74,7 +74,7 @@ async function scan(file,{onStatus=()=>{},alive=()=>true,cover=true,known=[]}={}
  if(!alive())return done({kind:'cancelled'});
  const reread=async()=>{checked=true;onStatus('Reading Hebrew text…');const s=performance.now();try{lines=await hebrew(canvas,lines.map(l=>l)).catch(()=>lines)}finally{lap('hebrew',s)}};
  const raw=lines;if(engine==='paddle'&&looksHebrew(lines))await reread();if(!alive())return done({kind:'cancelled'});
- const textOf=()=>tidy(lines).map(l=>l.text.trim()).join('\n'),rawText=raw.map(l=>l.text).join('\n'),printed=isbnFromText(rawText),isbn=printed.length===13||/isbn/i.test(rawText)?printed:'';if(isbn)return done({kind:'isbn',isbn,fromText:true});
+ const textOf=()=>tidy(lines).map(l=>l.text.trim()).join('\n'),rawText=raw.map(l=>l.text).join('\n'),printed=isbnFromText(rawText),isbn=printed.length===13||/isbn|מסת["״”'׳]?ב/i.test(rawText)?printed:''/* a 10-digit number counts only next to the word ISBN or its Hebrew name, מסת"ב */;if(isbn)return done({kind:'isbn',isbn,fromText:true});
  const size={width:canvas.width,height:canvas.height},identify=async limit=>{onStatus('Matching the cover text with public catalogs…');const s=performance.now(),trace={};const r=await byWords(tidy(lines),trace,size,limit);lap('catalogs',s);report.match=trace;return r};
  let result=await identify();if(!alive())return done({kind:'cancelled'});
  /* A second reading only when the first did not settle it. */
