@@ -7,6 +7,7 @@ const host=root.location?.hostname||'',production=host==='serialreader.pages.dev
 root.SERIALREADER_ENV=Object.freeze({
  name:production?'production':preview?'preview':local?'local':'other',
  backend:production||host==='feature-r06-firebase-sync.serialreader.pages.dev'?'production':preview?'qa':'none',
- /* P11: the National Library catalog is experimental and stays off in production until its terms are confirmed. */
- nli:preview||local});
+ /* D17 (Dor, 2026-12-28): the National Library catalog is on everywhere. Personal use by two people, one search per user action,
+    source shown. A request for written terms stays open (docs/SOURCES_2026-12-21.md). To turn it off: false. */
+ nli:true});
 })(typeof window!=='undefined'?window:globalThis);

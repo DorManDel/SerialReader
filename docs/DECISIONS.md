@@ -8,6 +8,12 @@ Only Dor moves an item to APPROVED. Arguments and evidence live in docs/agents/E
 - Extraction of the scanner into a reusable component after it is reliable.
 - Claude and ChatGPT as independent partners with shared, in-repository records.
 
+## APPROVED | Dor | 2026-12-28
+- D17: The National Library catalog is on in production as well, replacing P11. Dor: two people, one search per action. Searches run only on a user action and the source is shown. The request for written terms stays open; if the library objects, it is switched off in `dist/env.js`.
+- D18: Release the R0.7 candidate (PR #7) to production: retarget to `main`, merge, publish.
+- D19: Custom covers appear on all of a user's devices; each person's covers stay private to that person.
+- D20: A bookplate for Anna, from the image Dor supplied, shown on the book's first page with a stamping animation. Asked once on first open where it goes and whether it is added to every new book; changeable in Settings. The image is not committed to the public repository.
+
 ## APPROVED | Dor | 2026-12-20
 - D9: First usable production release includes reliable scanner, cover management and Firebase synchronization, after acceptance tests and explicit release approval.
 - D10: Custom cover persistence is local-first. Gallery/camera covers can be selected, edited, replaced or removed. Automatic catalog cover suggestions and manual HTTPS URL remain supported. Private cross-device cover sync is a follow-up only after zero-cost feasibility, consent and security validation; preserve manual overrides. Book metadata sync must not depend on custom cover upload.
