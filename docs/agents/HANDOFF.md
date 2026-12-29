@@ -1,4 +1,6 @@
-# Handoff | 2026-12-21 | last update: Claude
+# Handoff | 2026-12-23 | last update: Claude
+**2026-12-23:** audit done, docs only (`docs/AUDIT_2026-12-23.md`, backlog updated). Release note: PR #7's base is `feature/r07-covers`, not `main` (SR-17). Next recommended task: SR-03 work-level page suggestion, then SR-01 tap-on-cover, on a new branch from PR #7, after Dor approves the batch.
+
 **State:** production is still R0.5 from `main` (`938c0f8`). Nothing was merged or deployed. PR #7 (`feature/r07-production-readiness`) is a personal release candidate waiting for Dor's approval: `docs/RELEASE_PERSONAL_2026-12-21.md`.
 
 **Built:** persistent sign-in, durable offline changes, conflict choices, backup version 2, scanner 0.9.4 with the Lab, reading progress controls. On 2026-12-21: Settings reachable on short screens, Data & sync no longer opens on every reload, smart book entry with catalog details and a local Book Knowledge Base, Undo, 30-day trash, daily snapshots, Backup now and Sync now, in-app bug report.
